@@ -151,6 +151,8 @@ activemq-data/
 
 # Environments
 .env
+.env.*
+!.env.example
 .envrc
 .venv
 env/
@@ -221,3 +223,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Frontend
+node_modules/
+
+# Call recordings & local data
+data/
+*.wav
+*.mp3
+*.m4a
+
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
