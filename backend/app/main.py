@@ -2,6 +2,7 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
+from app.api.v1.router import api_router
 
 load_dotenv()
 
@@ -40,7 +41,4 @@ async def root() -> dict[str, str]:
     }
 
 
-@app.get("/health", tags=["Health"])
-async def health_check() -> dict[str, str]:
-    """Health check endpoint for monitoring and readiness probes."""
-    return {"status": "ok"}
+app.include_router(api_router, prefix="/api/v1")

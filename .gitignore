@@ -237,3 +237,6 @@ data/
 .idea/
 .vscode/
 .DS_Store
+
+# seed data
+cli/ 
