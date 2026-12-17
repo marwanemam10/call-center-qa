@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     DEBUG: bool = False
 
-    # Business Time & Calendar Rules (from DATABASE_README.md)
+    # Business Time & Calendar Rules
     BUSINESS_TIMEZONE: str = "Africa/Cairo"
     WEEK_START_DAY: str = "sunday"  # Sunday to Saturday
 
@@ -25,7 +25,13 @@ class Settings(BaseSettings):
     )
     DB_ECHO: bool = False
 
-    # Default Business Thresholds (fallbacks if not set in app_settings)
+    # Audio Storage
+    STORAGE_BACKEND: str
+    LOCAL_STORAGE_DIR: str
+    LOCAL_STORAGE_BASE_URL: str
+    AUDIO_URL_EXPIRES_SECONDS: int
+
+    # Default Business Thresholds
     DEFAULT_QC_SCORE_THRESHOLD: float = 50.0
 
 

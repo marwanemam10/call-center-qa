@@ -2,7 +2,13 @@ import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
+
 from app.api.v1.router import api_router
+
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+from app.core.config import settings
+from app.core.exception_handlers import register_exception_handlers
 
 load_dotenv()
 
@@ -21,6 +27,8 @@ app = FastAPI(
     description="AI-Powered Call Center Quality Assurance System API",
     version=APP_VERSION,
 )
+
+register_exception_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -42,3 +50,9 @@ async def root() -> dict[str, str]:
 
 
 app.include_router(api_router, prefix="/api/v1")
+
+# Dev only: serve local recordings at /media (used by LocalAudioStorage).
+if settings.STORAGE_BACKEND == "local":
+    audio_dir = Path(settings.LOCAL_STORAGE_DIR)
+    audio_dir.mkdir(parents=True, exist_ok=True)
+    app.mount("/media", StaticFiles(directory=audio_dir), name="media")
