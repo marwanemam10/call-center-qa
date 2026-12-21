@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nemotron-3-diarization"
+version = "0.1.0"
+description = "Speaker diarization package built around NVIDIA Nemotron-3-Diarization (Raqeeb)."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+nemo = ["nemo-toolkit[asr]"]
+dev = ["pytest", "ruff", "mypy"]
+
+[project.scripts]
+nemotron3-diarize = "nemotron3_diarization.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nemotron3_diarization"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["S101"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
