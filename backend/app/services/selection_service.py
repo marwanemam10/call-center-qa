@@ -1,0 +1,152 @@
+"""Selection use cases. The slot rules themselves live in selection_rules.py."""
+
+import secrets
+from collections import defaultdict
+
+from sqlalchemy.orm import Session
+
+from app.api.deps import Pagination
+from app.core.errors import ConflictError, NotFoundError, ValidationError
+from app.core.time import utc_now
+from app.models.selection import CallSelection, SelectionRun
+from app.repositories.selection_repository import SelectionRepository
+from app.schemas.call import AgentSummary
+from app.schemas.common import Page
+from app.schemas.selection import SelectionRead, SelectionRunRead
+from app.services.selection_rules import CallCandidate, agent_rng, select_slots
+from app.services.ticket_service import enum_str
+
+# If your status columns are Enums, replace these with your enum members.
+RUN_RUNNING = "running"
+RUN_COMPLETED = "completed"
+
+
+def to_run_read(run: SelectionRun, selections_count: int) -> SelectionRunRead:
+    return SelectionRunRead(
+        id=run.id,
+        shift_id=run.shift_id,
+        random_seed=run.random_seed,
+        status=enum_str(run.status),
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        selections_count=selections_count,
+    )
+
+
+class SelectionService:
+    def __init__(self, db: Session) -> None:
+        self.db = db
+        self.repo = SelectionRepository(db)
+
+    # ---- run selection for one shift -----------------------------------------
+    def run_for_shift(self, shift_id: int, seed: int | None = None) -> SelectionRunRead:
+        shift = self.repo.get_shift(shift_id)
+        if shift is None:
+            raise NotFoundError(f"Shift {shift_id} does not exist.", code="shift_not_found")
+        if shift.end_at > utc_now():
+            raise ValidationError(
+                "Selection can only run after the shift has closed.",
+                code="shift_not_closed",
+            )
+        if self.repo.find_blocking_run(shift_id) is not None:
+            raise ConflictError(
+                f"Selection already ran for shift {shift_id}.",
+                code="selection_already_run",
+            )
+
+        seed = seed if seed is not None else secrets.randbelow(2**31)
+
+        # Group the shift's calls by agent and compute each duration ratio.
+        by_agent: dict[int, list[CallCandidate]] = defaultdict(list)
+        for call_id, agent_id, duration, is_complaint, avg in self.repo.list_shift_calls(shift_id):
+            ratio = round(duration / avg, 4) if avg else None
+            by_agent[agent_id].append(CallCandidate(call_id, bool(is_complaint), ratio))
+
+        try:
+            run = self.repo.add_run(
+                SelectionRun(
+                    shift_id=shift_id,
+                    random_seed=seed,
+                    status=RUN_RUNNING,
+                    started_at=utc_now(),
+                )
+            )
+            selections: list[CallSelection] = []
+            for agent_id, candidates in by_agent.items():
+                for pick in select_slots(candidates, agent_rng(seed, agent_id)):
+                    selections.append(
+                        CallSelection(
+                            selection_run_id=run.id,
+                            call_id=pick.candidate.call_id,
+                            agent_id=agent_id,
+                            shift_id=shift_id,
+                            slot_type=pick.slot_type,
+                            duration_ratio=pick.candidate.duration_ratio,
+                        )
+                    )
+            self.repo.add_selections(selections)
+
+            run.status = RUN_COMPLETED
+            run.finished_at = utc_now()
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+
+        return to_run_read(run, len(selections))
+
+    # ---- reads -------------------------------------------------------------------
+    def get_run(self, run_id: int) -> SelectionRunRead:
+        found = self.repo.get_run_with_count(run_id)
+        if found is None:
+            raise NotFoundError(
+                f"Selection run {run_id} does not exist.", code="selection_run_not_found"
+            )
+        return to_run_read(*found)
+
+    def list_runs(
+        self, *, shift_id: int | None, status: str | None, pagination: Pagination
+    ) -> Page[SelectionRunRead]:
+        rows, total = self.repo.list_runs(
+            shift_id=shift_id,
+            status=status,
+            offset=pagination.offset,
+            limit=pagination.limit,
+        )
+        return Page.create(
+            [to_run_read(run, count) for run, count in rows],
+            total,
+            pagination.page,
+            pagination.page_size,
+        )
+
+    def list_selections(
+        self,
+        *,
+        run_id: int | None,
+        shift_id: int | None,
+        agent_id: int | None,
+        slot_type: str | None,
+        pagination: Pagination,
+    ) -> Page[SelectionRead]:
+        rows, total = self.repo.list_selections(
+            run_id=run_id,
+            shift_id=shift_id,
+            agent_id=agent_id,
+            slot_type=slot_type,
+            offset=pagination.offset,
+            limit=pagination.limit,
+        )
+        items = [
+            SelectionRead(
+                id=sel.id,
+                selection_run_id=sel.selection_run_id,
+                call_id=sel.call_id,
+                agent=AgentSummary(id=agent_pk, full_name=full_name),
+                shift_id=sel.shift_id,
+                slot_type=enum_str(sel.slot_type),
+                duration_ratio=sel.duration_ratio,
+            )
+            for sel, agent_pk, full_name in rows
+        ]
+        return Page.create(items, total, pagination.page, pagination.page_size)

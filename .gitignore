@@ -240,3 +240,6 @@ data/
 
 # seed data
 cli/ 
+
+# tests file
+tests/
