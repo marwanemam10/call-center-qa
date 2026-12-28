@@ -11,7 +11,7 @@ $env:PYTHONIOENCODING = "utf-8"
 # 1. Install dependencies (if streamlit is not installed yet)
 .venv\Scripts\pip.exe install -r ai/requirements.txt
 
-# 2. Ensure DEEPINFRA_API_KEY is set in .env or environment, then launch:
+# 2. Ensure DEEPINFRA_API_KEY is set in .env or environment, then launch (no PYTHONPATH needed):
 .venv\Scripts\streamlit.exe run ai/demo/app.py
 ```
 
