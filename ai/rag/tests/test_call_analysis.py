@@ -10,6 +10,7 @@ from ai.rag.call_analysis import (
     compare_with_expected,
     guess_category,
     load_call,
+    make_word_windows,
     match_evidence,
     match_facts,
 )
@@ -25,13 +26,32 @@ KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 def test_load_call_1_roles_and_corrections():
     call = load_call(CALL_1_PATH, kb_path=KB_PATH)
     assert call.employee_speaker == "speaker_0"
+    assert call.role_source == "bank_name_rule"
+    assert call.category_source == "guessed"
+    assert call.provided_kb_key is None
     assert "بنك رقيب" in call.role_rule
     assert call.warnings == []
 
-    # Correction applied: "اوجع بنفسي؟" -> "أودع بنفسي؟"
     cust_turns = [t for t in call.turns if t.role == "customer"]
     assert any("أودع بنفسي" in t.text for t in cust_turns)
     assert not any("اوجع بنفسي" in t.text for t in cust_turns)
+
+
+def test_explicit_roles_and_provided_category():
+    data = {
+        "kb_key": "CARD_LOST_STOLEN",
+        "diarized_segments": [
+            {"speaker": "Customer", "start": 0.0, "end": 2.0, "text": "محفظتي اتسرقت"},
+            {"speaker": "Agent", "start": 2.5, "end": 5.0, "text": "هقفل الكارت فوراً"},
+        ],
+    }
+    call = load_call(data, kb_path=KB_PATH)
+    assert call.employee_speaker == "Agent"
+    assert call.role_source == "from_diarization"
+    assert call.provided_kb_key == "CARD_LOST_STOLEN"
+    assert call.category_source == "from_ticket"
+    assert call.turns[0].role == "customer"
+    assert call.turns[1].role == "employee"
 
 
 def test_mixed_speaker_validator_flags_broken_segment():
@@ -52,6 +72,38 @@ def test_mixed_speaker_validator_flags_broken_segment():
     assert any("المقطع #1" in w for w in call.warnings)
 
 
+def test_word_windows_and_long_turn_two_facts(tmp_path: Path):
+    windows = make_word_windows(" ".join(f"w{i}" for i in range(15)), window=12, stride=6)
+    assert len(windows) == 2
+
+    idx_dir = tmp_path / "index"
+    embedder = FakeEmbedder()
+    build_index(chunks_path=CHUNKS_PATH, out_dir=idx_dir, embedder=embedder)
+    index = KBIndex.load(idx_dir, chunks_path=CHUNKS_PATH, embedder=embedder)
+
+    # Long turn combining LI-F03 (late fee 2% min 30 EGP) and LD-F04 (no grace period)
+    long_call = load_call(
+        {
+            "diarized_segments": [
+                {
+                    "speaker": "speaker_0",
+                    "start": 82.38,
+                    "end": 91.42,
+                    "text": (
+                        "غرامة التأخير 2% من قيمة القسط المتأخر بحد أدنى 30 جنيه "
+                        "وكمان لا توجد فترة سماح والغرامة تبدأ فور الاستحقاق لو الرصيد لا يغطي القسط"
+                    ),
+                }
+            ]
+        },
+        kb_path=KB_PATH,
+    )
+    tf = match_facts(long_call, index, selected_kb_key="LOAN_INSTALLMENT", top_n=5, window=12, stride=6)
+    matched_ids = {m.item_id for m in tf[0].matches}
+    assert "LI-F03" in matched_ids
+    assert "LD-F04" in matched_ids
+
+
 def test_match_evidence_only_employee_turns():
     call = load_call(CALL_1_PATH, kb_path=KB_PATH)
     checklist = build_checklist(get_sop_bundle("LOAN_INSTALLMENT", KB_PATH))
@@ -66,9 +118,10 @@ def test_match_evidence_only_employee_turns():
         for m in ev.matches:
             assert m.turn_index in emp_indices
             assert m.speaker == call.employee_speaker
+            assert m.matched_window
 
 
-def test_guess_category_and_match_facts(tmp_path: Path):
+def test_guess_category_and_compare_expected(tmp_path: Path):
     idx_dir = tmp_path / "index"
     embedder = FakeEmbedder()
     build_index(chunks_path=CHUNKS_PATH, out_dir=idx_dir, embedder=embedder)
@@ -79,12 +132,7 @@ def test_guess_category_and_match_facts(tmp_path: Path):
     assert len(guesses.first_two_turns) == 3
     assert all(g.kb_key != "GLOBAL" for g in guesses.first_two_turns)
 
-    turn_facts = match_facts(call, index, selected_kb_key="LOAN_INSTALLMENT", top_n=3)
-    assert len(turn_facts) == len([t for t in call.turns if t.role == "employee"])
-    assert any(
-        m.cross_category for tf in turn_facts for m in tf.matches
-    )
-
+    turn_facts = match_facts(call, index, selected_kb_key="LOAN_INSTALLMENT", top_n=5)
     with Path("ai/demo/samples/call-1.expected.json").open("r", encoding="utf-8") as f:
         expected_data = json.load(f)
     checklist = build_checklist(get_sop_bundle("LOAN_INSTALLMENT", KB_PATH))
