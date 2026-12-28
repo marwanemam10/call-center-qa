@@ -32,6 +32,7 @@ class SOPBundle(BaseModel):
 
     kb_key: str
     kb_version: str
+    bank_ar: str
     group: str
     name_ar: str
     name_en: str
@@ -112,6 +113,7 @@ def get_sop_bundle(kb_key: str, kb_path: Path = DEFAULT_KB_PATH) -> SOPBundle:
     return SOPBundle(
         kb_key=kb_key,
         kb_version=str(kb["kb_version"]),
+        bank_ar=str(kb.get("bank_ar", "")),
         group=str(cat["group"]),
         name_ar=str(cat["name_ar"]),
         name_en=str(cat["name_en"]),

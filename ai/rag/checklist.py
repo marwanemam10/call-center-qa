@@ -1,7 +1,7 @@
 """Deterministic Arabic checklist builder from SOPBundle (no LLM)."""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -15,23 +15,37 @@ class ChecklistItem(BaseModel):
     group: Literal["global_step", "category_step", "fact", "forbidden", "override"]
     question_ar: str
     source_text_ar: str
+    condition_ar: str | None = None
     severity: str | None = None
     mandatory: bool | None = None
     applies_when: str | None = None
     order: int | None = None
     order_matters: bool | None = None
     sub_items: list[str] = Field(default_factory=list)
+    alternatives: list[str] = Field(default_factory=list)
     override_note: str | None = None
+    exception_notes: list[str] = Field(default_factory=list)
+    not_applicable_for_category: bool = False
+    note_ar: str | None = None
     cross_category: str | None = None
 
 
-def _format_step_question(text_ar: str, applies_when: str | None) -> str:
-    prefix = f"(ينطبق فقط لو: {applies_when}) " if applies_when else ""
-    return f"{prefix}هل قام الموظف بـ: {text_ar}؟"
+def _format_step_question(text_ar: str) -> str:
+    return f"هل قام الموظف بـ: {text_ar}؟"
 
 
-def _format_sub_items(step: dict) -> list[str]:
-    return [f"بند فرعي: {sub['text_ar']}" for sub in step.get("sub_items", [])]
+def _format_sub_items(step: dict[str, Any], bank_ar: str) -> list[str]:
+    out: list[str] = []
+    for sub in step.get("sub_items", []):
+        text = str(sub["text_ar"])
+        if step.get("id") == "G-GREET" and sub.get("id") == "bank_name" and bank_ar:
+            text = f"{text} ({bank_ar})"
+        out.append(f"بند فرعي: {text}")
+    return out
+
+
+def _format_alternatives(step: dict[str, Any]) -> list[str]:
+    return [f"بديل معتمد: {alt['text_ar']}" for alt in step.get("approved_alternatives", [])]
 
 
 def build_checklist(bundle: SOPBundle) -> list[ChecklistItem]:
@@ -39,25 +53,50 @@ def build_checklist(bundle: SOPBundle) -> list[ChecklistItem]:
     overrides_by_step = {
         str(ov["global_step"]): str(ov["behavior"]) for ov in bundle.overrides
     }
+    step_text_by_id = {
+        str(s["id"]): str(s.get("text_ar") or s.get("ar") or "")
+        for s in (bundle.global_steps + bundle.category_steps)
+    }
     items: list[ChecklistItem] = []
 
     for step in bundle.global_steps:
         sid = str(step["id"])
         text_ar = str(step["text_ar"])
         applies_when = step.get("applies_when")
+        mandatory = step.get("mandatory")
+        not_applicable = False
+        note_ar: str | None = None
+
+        if sid == "G-PHONE":
+            mode = bundle.registered_phone_required
+            if mode == "never":
+                not_applicable = True
+                note_ar = "لا ينطبق على هذه الفئة"
+                applies_when = None
+            elif mode == "always":
+                applies_when = None
+                mandatory = True
+
+        question_ar = "" if not_applicable else _format_step_question(text_ar)
+        condition_ar = f"ينطبق فقط لو: {applies_when}" if applies_when else None
+
         items.append(
             ChecklistItem(
                 item_id=sid,
                 group="global_step",
-                question_ar=_format_step_question(text_ar, applies_when),
+                question_ar=question_ar,
                 source_text_ar=text_ar,
+                condition_ar=condition_ar,
                 severity=step.get("severity"),
-                mandatory=step.get("mandatory"),
+                mandatory=mandatory,
                 applies_when=applies_when,
                 order=step.get("order"),
                 order_matters=step.get("order_matters"),
-                sub_items=_format_sub_items(step),
+                sub_items=_format_sub_items(step, bundle.bank_ar),
+                alternatives=_format_alternatives(step),
                 override_note=overrides_by_step.get(sid),
+                not_applicable_for_category=not_applicable,
+                note_ar=note_ar,
             )
         )
 
@@ -65,18 +104,20 @@ def build_checklist(bundle: SOPBundle) -> list[ChecklistItem]:
         sid = str(step["id"])
         text_ar = str(step["text_ar"])
         applies_when = step.get("applies_when")
+        condition_ar = f"ينطبق فقط لو: {applies_when}" if applies_when else None
         items.append(
             ChecklistItem(
                 item_id=sid,
                 group="category_step",
-                question_ar=_format_step_question(text_ar, applies_when),
+                question_ar=_format_step_question(text_ar),
                 source_text_ar=text_ar,
+                condition_ar=condition_ar,
                 severity=step.get("severity"),
                 mandatory=step.get("mandatory"),
                 applies_when=applies_when,
                 order=step.get("order"),
                 order_matters=step.get("order_matters"),
-                sub_items=_format_sub_items(step),
+                sub_items=_format_sub_items(step, bundle.bank_ar),
             )
         )
 
@@ -95,13 +136,20 @@ def build_checklist(bundle: SOPBundle) -> list[ChecklistItem]:
     for pit in bundle.pitfalls:
         pid = str(pit["id"])
         text_ar = str(pit["text_ar"])
+        exc_notes: list[str] = []
+        for ref_id in pit.get("not_applicable_for", []):
+            if ref_id in step_text_by_id:
+                exc_notes.append(
+                    f"استثناء: لا يُعتبر مخالفة في حالة: {step_text_by_id[ref_id]} ({ref_id})"
+                )
         items.append(
             ChecklistItem(
                 item_id=pid,
                 group="forbidden",
-                question_ar=f"هل وقع الموظف في: {text_ar}؟ (الإجابة الصحيحة: لا)",
+                question_ar=f"هل حصل إن الموظف: {text_ar}؟ (الإجابة الصحيحة: لا)",
                 source_text_ar=text_ar,
                 severity=pit.get("severity"),
+                exception_notes=exc_notes,
             )
         )
 
