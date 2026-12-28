@@ -79,13 +79,22 @@ class EvidenceMatch(BaseModel):
     score: float
 
 
+class SubItemEvidence(BaseModel):
+    """Top-1 matched employee turn for a single checklist sub-item."""
+
+    sub_item_text: str
+    match: EvidenceMatch | None = None
+
+
 class ChecklistEvidence(BaseModel):
-    """Top-N similar employee turns for a checklist step or forbidden item."""
+    """Top-N similar employee turns + sub-item matches for a checklist step/forbidden item."""
 
     item_id: str
     group: str
     disclaimer: str = EVIDENCE_DISCLAIMER
     matches: list[EvidenceMatch] = Field(default_factory=list)
+    sub_item_matches: list[SubItemEvidence] = Field(default_factory=list)
+    evidence_union: list[EvidenceMatch] = Field(default_factory=list)
 
 
 class FactMatch(BaseModel):
@@ -386,6 +395,30 @@ def guess_category(call: Call, index: KBIndex, k: int = 3) -> CategoryGuessResul
     )
 
 
+def _score_turns_max_whole_and_window(
+    query_vec: np.ndarray,
+    emp_turns: list[CallTurn],
+    whole_vecs: np.ndarray,
+    win_vecs: np.ndarray,
+    win_texts: list[str],
+    win_turn_idx: list[int],
+) -> dict[int, tuple[float, str]]:
+    """Score each employee turn as max(whole-turn sim, best-window sim)."""
+    whole_scores = whole_vecs @ query_vec
+    win_scores = win_vecs @ query_vec
+
+    best_for_turn: dict[int, tuple[float, str]] = {
+        emp_i: (float(whole_scores[emp_i]), emp_turns[emp_i].text)
+        for emp_i in range(len(emp_turns))
+    }
+    for win_i, score in enumerate(win_scores):
+        emp_i = win_turn_idx[win_i]
+        s_val = float(score)
+        if s_val > best_for_turn[emp_i][0]:
+            best_for_turn[emp_i] = (s_val, win_texts[win_i])
+    return best_for_turn
+
+
 def match_evidence(
     checklist: list[ChecklistItem],
     call: Call,
@@ -394,7 +427,7 @@ def match_evidence(
     window: int | None = None,
     stride: int | None = None,
 ) -> list[ChecklistEvidence]:
-    """Find top-N similar employee turns using max overlapping word-window similarity."""
+    """Find top-N similar employee turns (max of whole-turn and word-window) + sub-item top-1."""
     emp_turns = [t for t in call.turns if t.role == "employee"]
     target_items = [c for c in checklist if c.group in {"global_step", "category_step", "forbidden"}]
     if not target_items:
@@ -402,37 +435,27 @@ def match_evidence(
 
     active_items = [c for c in target_items if not c.not_applicable_for_category]
     if not emp_turns or not active_items:
-        return [ChecklistEvidence(item_id=c.item_id, group=c.group, matches=[]) for c in target_items]
+        return [ChecklistEvidence(item_id=c.item_id, group=c.group) for c in target_items]
 
-    # Build word windows per employee turn
+    whole_vecs = l2_normalize(embedder.embed_passages([t.text for t in emp_turns]))
     win_texts: list[str] = []
     win_turn_idx: list[int] = []
     for emp_i, turn in enumerate(emp_turns):
         for w_txt in make_word_windows(turn.text, window=window, stride=stride):
             win_texts.append(w_txt)
             win_turn_idx.append(emp_i)
-
     win_vecs = l2_normalize(embedder.embed_passages(win_texts))
-    item_vecs = l2_normalize(
-        np.vstack([embedder.embed_query(c.source_text_ar) for c in active_items])
-    )
-    sim_matrix = item_vecs @ win_vecs.T
 
-    active_pos_by_id = {c.item_id: idx for idx, c in enumerate(active_items)}
     out: list[ChecklistEvidence] = []
     for item in target_items:
         if item.not_applicable_for_category:
-            out.append(ChecklistEvidence(item_id=item.item_id, group=item.group, matches=[]))
+            out.append(ChecklistEvidence(item_id=item.item_id, group=item.group))
             continue
 
-        row = sim_matrix[active_pos_by_id[item.item_id]]
-        best_for_turn: dict[int, tuple[float, str]] = {}
-        for win_i, score in enumerate(row):
-            emp_i = win_turn_idx[win_i]
-            s_val = float(score)
-            if emp_i not in best_for_turn or s_val > best_for_turn[emp_i][0]:
-                best_for_turn[emp_i] = (s_val, win_texts[win_i])
-
+        q_vec = l2_normalize(embedder.embed_query(item.source_text_ar))
+        best_for_turn = _score_turns_max_whole_and_window(
+            q_vec, emp_turns, whole_vecs, win_vecs, win_texts, win_turn_idx
+        )
         ranked_turns = sorted(
             best_for_turn.items(), key=lambda kv: kv[1][0], reverse=True
         )[:top_n]
@@ -448,7 +471,46 @@ def match_evidence(
             )
             for emp_i, (best_score, best_win) in ranked_turns
         ]
-        out.append(ChecklistEvidence(item_id=item.item_id, group=item.group, matches=matches))
+
+        sub_matches: list[SubItemEvidence] = []
+        for sub_label in item.sub_items:
+            sub_clean = sub_label.removeprefix("بند فرعي: ").strip()
+            sub_vec = l2_normalize(embedder.embed_query(sub_clean))
+            sub_scores = _score_turns_max_whole_and_window(
+                sub_vec, emp_turns, whole_vecs, win_vecs, win_texts, win_turn_idx
+            )
+            best_emp_i, (best_s, best_w) = max(sub_scores.items(), key=lambda kv: kv[1][0])
+            sub_matches.append(
+                SubItemEvidence(
+                    sub_item_text=sub_label,
+                    match=EvidenceMatch(
+                        turn_index=emp_turns[best_emp_i].turn_index,
+                        speaker=emp_turns[best_emp_i].speaker,
+                        start=emp_turns[best_emp_i].start,
+                        end=emp_turns[best_emp_i].end,
+                        text=emp_turns[best_emp_i].text,
+                        matched_window=best_w,
+                        score=best_s,
+                    ),
+                )
+            )
+
+        # Union of step-level top-2 and sub_item top-1 turns, deduplicated and sorted by time
+        union_by_turn: dict[int, EvidenceMatch] = {}
+        for m in matches + [sm.match for sm in sub_matches if sm.match is not None]:
+            if m.turn_index not in union_by_turn or m.score > union_by_turn[m.turn_index].score:
+                union_by_turn[m.turn_index] = m
+        evidence_union = sorted(union_by_turn.values(), key=lambda m: m.start)
+
+        out.append(
+            ChecklistEvidence(
+                item_id=item.item_id,
+                group=item.group,
+                matches=matches,
+                sub_item_matches=sub_matches,
+                evidence_union=evidence_union,
+            )
+        )
     return out
 
 
@@ -563,7 +625,8 @@ def compare_with_expected(
             ev = ev_by_id.get(iid)
             matches = ev.matches if ev else []
             in_top1 = bool(matches and _starts_match(matches[0].start, exp_starts, tol))
-            in_top2 = any(_starts_match(m.start, exp_starts, tol) for m in matches[:2])
+            pool = ev.evidence_union if (ev and ev.sub_item_matches) else matches[:2]
+            in_top2 = any(_starts_match(m.start, exp_starts, tol) for m in pool)
 
         if in_top1:
             top1_hits += 1
@@ -592,3 +655,79 @@ def compare_with_expected(
         cross_category_facts_found=cross_cat_found,
         comparisons=comparisons,
     )
+
+
+def swap_call_roles(call: Call) -> Call:
+    """Swap employee and customer roles on a Call (fallback for speaker_0/speaker_1)."""
+    new_turns = [
+        t.model_copy(update={"role": "customer" if t.role == "employee" else "employee"})
+        for t in call.turns
+    ]
+    new_emp = next((t.speaker for t in new_turns if t.role == "employee"), call.employee_speaker)
+    return call.model_copy(
+        update={
+            "turns": new_turns,
+            "employee_speaker": new_emp,
+            "role_rule": f"تم تبديل الأدوار يدوياً (الموظف: {new_emp})",
+        }
+    )
+
+
+def evaluate_sample_calls(
+    samples_dir: Path,
+    index: KBIndex,
+    window: int | None = None,
+    stride: int | None = None,
+) -> dict[str, Any]:
+    """Evaluate all sample calls in `samples_dir` that have a matching *.expected.json."""
+    from ai.rag.bundle import get_sop_bundle
+    from ai.rag.checklist import build_checklist
+
+    embedder = index._get_embedder()
+    rows: list[dict[str, Any]] = []
+    for exp_path in sorted(samples_dir.glob("*.expected.json")):
+        stem = exp_path.name.replace(".expected.json", "")
+        call_path = samples_dir / f"{stem}.json"
+        if not call_path.exists():
+            continue
+        with exp_path.open("r", encoding="utf-8") as f:
+            expected_data = json.load(f)
+        call = load_call(call_path)
+        guesses = guess_category(call, index, k=3)
+        kb_key = str(expected_data["kb_key"])
+        checklist = build_checklist(get_sop_bundle(kb_key))
+        evidences = match_evidence(checklist, call, embedder, top_n=2, window=window, stride=stride)
+        turn_facts = match_facts(call, index, selected_kb_key=kb_key, top_n=5, window=window, stride=stride)
+        summary = compare_with_expected(expected_data, checklist, evidences, turn_facts)
+
+        top1_guess = guesses.first_two_turns[0].kb_key if guesses.first_two_turns else None
+        rows.append(
+            {
+                "call_name": call_path.name,
+                "expected_kb_key": kb_key,
+                "guessed_kb_key": top1_guess,
+                "guess_correct": top1_guess == kb_key,
+                "total_with_evidence": summary.total_with_evidence,
+                "found_in_top1": summary.found_in_top1,
+                "found_in_top2": summary.found_in_top2,
+                "top1_rate": (
+                    summary.found_in_top1 / summary.total_with_evidence
+                    if summary.total_with_evidence
+                    else 0.0
+                ),
+                "top2_rate": (
+                    summary.found_in_top2 / summary.total_with_evidence
+                    if summary.total_with_evidence
+                    else 0.0
+                ),
+            }
+        )
+
+    n = len(rows)
+    return {
+        "calls": rows,
+        "count": n,
+        "avg_guess_correct": sum(1 for r in rows if r["guess_correct"]) / n if n else 0.0,
+        "avg_top1_rate": sum(r["top1_rate"] for r in rows) / n if n else 0.0,
+        "avg_top2_rate": sum(r["top2_rate"] for r in rows) / n if n else 0.0,
+    }

@@ -113,6 +113,13 @@ def test_match_evidence_only_employee_turns():
     emp_indices = {t.turn_index for t in call.turns if t.role == "employee"}
 
     assert len(evidences) > 0
+    ev_by_id = {ev.item_id: ev for ev in evidences}
+    assert len(ev_by_id["G-VERIFY"].sub_item_matches) == 3
+    assert len(ev_by_id["G-VERIFY"].evidence_union) >= len(ev_by_id["G-VERIFY"].matches)
+    assert [m.start for m in ev_by_id["G-VERIFY"].evidence_union] == sorted(
+        m.start for m in ev_by_id["G-VERIFY"].evidence_union
+    )
+
     for ev in evidences:
         assert ev.disclaimer == EVIDENCE_DISCLAIMER
         for m in ev.matches:
