@@ -1,6 +1,10 @@
+import json
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+SpeakerRole = Literal["agent", "customer", "unknown"]
 
 
 class WordTimestamp(BaseModel):
@@ -9,14 +13,6 @@ class WordTimestamp(BaseModel):
     word: str
     start: float
     end: float
-
-
-class TranscriptSegment(BaseModel):
-    """Sentence- or pause-level transcript segment with timestamps in seconds."""
-
-    start: float
-    end: float
-    text: str
 
 
 class CorrectionItem(BaseModel):
@@ -40,7 +36,7 @@ class PreparedAudio(BaseModel):
 
 
 class CohereTranscriptionResult(BaseModel):
-    """Transcription and word-level timing result returned by Cohere Transcribe 2."""
+    """Internal transcription result returned by Cohere Transcribe 2."""
 
     text: str = ""
     language: str | None = None
@@ -50,10 +46,54 @@ class CohereTranscriptionResult(BaseModel):
     elapsed_seconds: float
 
 
-class JudgeResult(BaseModel):
-    """Verification output returned by the multimodal ASR Judge."""
+class ASROutput(BaseModel):
+    """Step 1 contract (ASR -> Diarization/Alignment teammate)."""
 
-    transcript_segments: list[TranscriptSegment] = Field(default_factory=list)
+    audio_id: str | int
+    agent_id: str | int
+    duration: float | None = None
+    language: str | None = None
+    raw_text: str
+    words: list[WordTimestamp] = Field(default_factory=list)
+
+    def to_json(self, indent: int = 2, ensure_ascii: bool = False) -> str:
+        """Serialize to UTF-8 JSON."""
+        return json.dumps(self.model_dump(), ensure_ascii=ensure_ascii, indent=indent)
+
+
+class AlignedSegment(BaseModel):
+    """Step 2 segment contract returned by Diarization + Alignment (generic speaker labels)."""
+
+    start: float
+    end: float
+    speaker: str  # e.g. "speaker_1", "speaker_2"
+    text: str
+
+
+class AlignedTranscript(BaseModel):
+    """Step 2 contract (Diarization/Alignment -> Judge)."""
+
+    audio_id: str | int
+    agent_id: str | int
+    duration: float | None = None
+    language: str | None = None
+    segments: list[AlignedSegment] = Field(default_factory=list)
+
+
+class JudgedSegment(BaseModel):
+    """Final verified segment with mapped speaker role and exact timestamps."""
+
+    start: float
+    end: float
+    speaker: SpeakerRole = "unknown"
+    text: str
+
+
+class JudgeResult(BaseModel):
+    """Internal output returned by the multimodal Gemini Judge."""
+
+    speaker_map: dict[str, SpeakerRole] = Field(default_factory=dict)
+    segments: list[JudgedSegment] = Field(default_factory=list)
     corrections: list[CorrectionItem] = Field(default_factory=list)
     needs_review: bool = False
     review_reasons: list[str] = Field(default_factory=list)
@@ -62,16 +102,15 @@ class JudgeResult(BaseModel):
     raw_response: str = ""
 
 
-class ASRResult(BaseModel):
-    """Unified output of the Cohere + Gemini Judge ASR pipeline."""
+class JudgedTranscript(BaseModel):
+    """Step 3 final contract (Judge -> DB / LangGraph QA agents)."""
 
-    audio_path: str
+    audio_id: str | int
+    agent_id: str | int
     duration: float | None = None
     language: str | None = None
-    raw_text: str
-    words: list[WordTimestamp] = Field(default_factory=list)
-    initial_segments: list[TranscriptSegment] = Field(default_factory=list)
-    final_segments: list[TranscriptSegment] = Field(default_factory=list)
+    speaker_map: dict[str, SpeakerRole] = Field(default_factory=dict)
+    segments: list[JudgedSegment] = Field(default_factory=list)
     corrections: list[CorrectionItem] = Field(default_factory=list)
     needs_review: bool = False
     review_reasons: list[str] = Field(default_factory=list)
@@ -79,7 +118,5 @@ class ASRResult(BaseModel):
     timings: dict[str, float] = Field(default_factory=dict)
 
     def to_json(self, indent: int = 2, ensure_ascii: bool = False) -> str:
-        """Serialize the ASR result to UTF-8 JSON with alias keys (`from`/`to`)."""
-        import json
-
+        """Serialize to UTF-8 JSON with alias keys (`from`/`to`)."""
         return json.dumps(self.model_dump(by_alias=True), ensure_ascii=ensure_ascii, indent=indent)

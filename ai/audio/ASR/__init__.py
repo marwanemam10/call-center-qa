@@ -1,21 +1,28 @@
-from .pipeline import run_asr_pipeline
+from .pipeline import run_asr_judge, run_asr_transcription
 from .schemas import (
-    ASRResult,
+    AlignedSegment,
+    AlignedTranscript,
+    ASROutput,
     CohereTranscriptionResult,
     CorrectionItem,
+    JudgedSegment,
+    JudgedTranscript,
     JudgeResult,
     PreparedAudio,
-    TranscriptSegment,
     WordTimestamp,
 )
 
 __all__ = [
-    "ASRResult",
+    "AlignedSegment",
+    "AlignedTranscript",
+    "ASROutput",
     "CohereTranscriptionResult",
     "CorrectionItem",
+    "JudgedSegment",
+    "JudgedTranscript",
     "JudgeResult",
     "PreparedAudio",
-    "TranscriptSegment",
     "WordTimestamp",
-    "run_asr_pipeline",
+    "run_asr_judge",
+    "run_asr_transcription",
 ]
