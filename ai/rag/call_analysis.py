@@ -141,6 +141,7 @@ class ExpectedSummary(BaseModel):
     total_with_evidence: int
     found_in_top1: int
     found_in_top2: int
+    avg_pool_size: float = 0.0
     cross_category_facts_found: int
     comparisons: list[ExpectedItemComparison]
 
@@ -584,6 +585,7 @@ def compare_with_expected(
     total_with_ev = 0
     top1_hits = 0
     top2_hits = 0
+    pool_sizes: list[int] = []
     cross_cat_found = 0
 
     for exp in expected_data.get("items", []):
@@ -613,6 +615,7 @@ def compare_with_expected(
 
         if group == "fact" or iid not in checklist_ids:
             matching_turns = [tf for tf in turn_facts if _starts_match(tf.start, exp_starts, tol)]
+            pool_sizes.append(sum(len(tf.matches) for tf in matching_turns) if matching_turns else 0)
             in_top1 = any(
                 tf.matches and tf.matches[0].item_id == iid for tf in matching_turns
             )
@@ -626,6 +629,7 @@ def compare_with_expected(
             matches = ev.matches if ev else []
             in_top1 = bool(matches and _starts_match(matches[0].start, exp_starts, tol))
             pool = ev.evidence_union if (ev and ev.sub_item_matches) else matches[:2]
+            pool_sizes.append(len(pool))
             in_top2 = any(_starts_match(m.start, exp_starts, tol) for m in pool)
 
         if in_top1:
@@ -652,6 +656,7 @@ def compare_with_expected(
         total_with_evidence=total_with_ev,
         found_in_top1=top1_hits,
         found_in_top2=top2_hits,
+        avg_pool_size=(sum(pool_sizes) / len(pool_sizes)) if pool_sizes else 0.0,
         cross_category_facts_found=cross_cat_found,
         comparisons=comparisons,
     )
@@ -710,6 +715,7 @@ def evaluate_sample_calls(
                 "total_with_evidence": summary.total_with_evidence,
                 "found_in_top1": summary.found_in_top1,
                 "found_in_top2": summary.found_in_top2,
+                "avg_pool_size": round(summary.avg_pool_size, 2),
                 "top1_rate": (
                     summary.found_in_top1 / summary.total_with_evidence
                     if summary.total_with_evidence

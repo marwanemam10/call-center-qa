@@ -179,7 +179,7 @@ def _format_item_line(item: dict[str, Any]) -> str:
 
 
 def render_for_prompt(bundle: SOPBundle) -> str:
-    """Render a compact, deterministic Arabic SOP prompt block for Agent 1."""
+    """DEPRECATED: use `ai.rag.checklist.render_checklist_for_prompt(build_checklist(bundle))` instead."""
     phone_ar = PHONE_MODE_AR.get(bundle.registered_phone_required, bundle.registered_phone_required)
     verif_ar = VERIFICATION_PROFILE_AR.get(bundle.verification_profile, bundle.verification_profile)
 

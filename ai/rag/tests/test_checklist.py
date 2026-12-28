@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ai.rag.bundle import get_sop_bundle, list_kb_keys
-from ai.rag.checklist import ChecklistItem, build_checklist
+from ai.rag.checklist import ChecklistItem, build_checklist, render_checklist_for_prompt
 
 KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 
@@ -90,3 +90,16 @@ def test_checklist_deterministic():
     b1 = get_sop_bundle("LOAN_INSTALLMENT", KB_PATH)
     b2 = get_sop_bundle("LOAN_INSTALLMENT", KB_PATH)
     assert build_checklist(b1) == build_checklist(b2)
+
+
+def test_render_checklist_for_prompt_contains_all_items():
+    for key in list_kb_keys(KB_PATH):
+        bundle = get_sop_bundle(key, KB_PATH)
+        checklist = build_checklist(bundle)
+        rendered = render_checklist_for_prompt(checklist, bundle=bundle)
+        for item in checklist:
+            assert item.item_id in rendered
+            if item.question_ar:
+                assert item.question_ar in rendered
+            if item.not_applicable_for_category:
+                assert "لا ينطبق على هذه الفئة" in rendered

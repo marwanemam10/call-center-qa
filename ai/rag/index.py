@@ -241,6 +241,23 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+def get_index_status(
+    out_dir: Path = DEFAULT_INDEX_DIR,
+    chunks_path: Path = DEFAULT_CHUNKS_PATH,
+) -> tuple[str, dict[str, Any] | None]:
+    """Return ('built' | 'stale' | 'missing', meta_dict) for the on-disk index."""
+    meta_path = out_dir / "meta.json"
+    if not meta_path.exists() or not (out_dir / "embeddings.npy").exists():
+        return "missing", None
+    with meta_path.open("r", encoding="utf-8") as f:
+        meta = json.load(f)
+    if not chunks_path.exists():
+        return "stale", meta
+    if sha256_file(chunks_path) != meta.get("chunks_sha256"):
+        return "stale", meta
+    return "built", meta
+
+
 def load_chunks(chunks_path: Path) -> list[dict[str, Any]]:
     """Load JSONL chunks file in deterministic order."""
     with chunks_path.open("r", encoding="utf-8") as f:

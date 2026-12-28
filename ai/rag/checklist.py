@@ -154,3 +154,52 @@ def build_checklist(bundle: SOPBundle) -> list[ChecklistItem]:
         )
 
     return items
+
+
+def render_checklist_for_prompt(
+    checklist: list[ChecklistItem],
+    bundle: SOPBundle | None = None,
+) -> str:
+    """Render build_checklist() output into the exact Arabic prompt text for Agent 1."""
+    sections: list[str] = []
+    if bundle is not None:
+        sections.append(
+            f"=== SOP Checklist: {bundle.name_ar} ({bundle.name_en}) | {bundle.kb_key} | KB {bundle.kb_version} ==="
+        )
+
+    group_headers = [
+        ("global_step", "## الخطوات العامة (Global Steps)"),
+        ("category_step", "## خطوات الفئة (Category Steps)"),
+        ("fact", "## الحقائق والسياسات (Facts)"),
+        ("forbidden", "## المحظورات والمخالفات (Forbidden)"),
+    ]
+
+    for grp, header in group_headers:
+        grp_items = [c for c in checklist if c.group == grp]
+        if not grp_items:
+            continue
+        lines = [header]
+        for item in grp_items:
+            sev_tag = f" [{item.severity}]" if item.severity else ""
+            if item.not_applicable_for_category:
+                lines.append(f"- [{item.item_id}]{sev_tag} [{item.note_ar}] {item.source_text_ar}")
+                continue
+            lines.append(f"- [{item.item_id}]{sev_tag} {item.question_ar}")
+            if item.condition_ar:
+                lines.append(f"  * {item.condition_ar}")
+            if item.order is not None:
+                ord_str = f"الترتيب: {item.order}"
+                if item.order_matters:
+                    ord_str += " (الترتيب مهم)"
+                lines.append(f"  * {ord_str}")
+            for sub in item.sub_items:
+                lines.append(f"  * {sub}")
+            for alt in item.alternatives:
+                lines.append(f"  * {alt}")
+            if item.override_note:
+                lines.append(f"  * استثناء: {item.override_note}")
+            for exc in item.exception_notes:
+                lines.append(f"  * {exc}")
+        sections.append("\n".join(lines))
+
+    return "\n\n".join(sections)
