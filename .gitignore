@@ -229,6 +229,8 @@ node_modules/
 
 # Call recordings & local data
 data/
+audio_testing/
+result.json
 *.wav
 *.mp3
 *.m4a
