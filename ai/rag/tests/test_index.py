@@ -10,10 +10,13 @@ import numpy as np
 import pytest
 
 from ai.rag.index import (
+    APIEmbedder,
     Hit,
     KBIndex,
+    SentenceTransformerEmbedder,
     StaleIndexError,
     build_index,
+    create_embedder,
     get_model_prefixes,
 )
 
@@ -104,6 +107,56 @@ def test_stale_index_raises(tmp_path: Path):
 
     with pytest.raises(StaleIndexError, match="Stale index"):
         KBIndex.load(idx_dir, chunks_path=chunks_copy, embedder=embedder)
+
+
+def test_api_embedder_and_create_embedder(monkeypatch):
+    class _FakeResponse:
+        def __init__(self, payload: dict) -> None:
+            self._data = json.dumps(payload).encode("utf-8")
+
+        def read(self) -> bytes:
+            return self._data
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    seen: dict = {}
+
+    def fake_urlopen(req, timeout=60.0):
+        seen["url"] = req.full_url
+        seen["auth"] = req.headers.get("Authorization")
+        body = json.loads(req.data.decode("utf-8"))
+        seen["model"] = body["model"]
+        # Return out-of-order indices to verify sorting by index
+        return _FakeResponse(
+            {
+                "data": [
+                    {"index": 1, "embedding": [0.0, 3.0, 4.0]},
+                    {"index": 0, "embedding": [3.0, 0.0, 4.0]},
+                ]
+            }
+        )
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    monkeypatch.setenv("RAQEEB_EMBED_API_URL", "https://example.com/v1")
+    monkeypatch.setenv("RAQEEB_EMBED_API_KEY", "test-key")
+    monkeypatch.setenv("RAQEEB_EMBED_MODEL", "SovereignEG/embeddinggemma-300m")
+
+    emb = create_embedder()
+    assert isinstance(emb, APIEmbedder)
+    vecs = emb.embed_passages(["a", "b"])
+    assert seen["url"] == "https://example.com/v1/embeddings"
+    assert seen["auth"] == "Bearer test-key"
+    assert seen["model"] == "SovereignEG/embeddinggemma-300m"
+    assert vecs.shape == (2, 3)
+    assert np.allclose(np.linalg.norm(vecs, axis=1), 1.0)
+
+    monkeypatch.delenv("RAQEEB_EMBED_API_URL")
+    monkeypatch.delenv("RAQEEB_EMBED_API_KEY")
+    assert isinstance(create_embedder(), SentenceTransformerEmbedder)
 
 
 @pytest.mark.slow

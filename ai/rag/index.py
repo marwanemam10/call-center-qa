@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -11,6 +13,7 @@ from typing import Any, Protocol
 import numpy as np
 
 DEFAULT_MODEL = "BAAI/bge-m3"
+DEFAULT_API_URL = "https://api.openai.com/v1/embeddings"
 DEFAULT_CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
 DEFAULT_INDEX_DIR = Path("ai/rag/data/index")
 
@@ -97,6 +100,73 @@ class SentenceTransformerEmbedder:
         return l2_normalize(vec)
 
 
+class APIEmbedder:
+    """OpenAI-compatible /v1/embeddings HTTP client (zero extra dependencies)."""
+
+    def __init__(
+        self,
+        model_name: str | None = None,
+        api_url: str | None = None,
+        api_key: str | None = None,
+        query_prefix: str | None = None,
+        passage_prefix: str | None = None,
+        timeout: float = 60.0,
+    ) -> None:
+        self.model_name = model_name or os.environ.get("RAQEEB_EMBED_MODEL", DEFAULT_MODEL)
+        raw_url = (api_url or os.environ.get("RAQEEB_EMBED_API_URL", DEFAULT_API_URL)).rstrip("/")
+        self.api_url = raw_url if raw_url.endswith("/embeddings") else f"{raw_url}/embeddings"
+        self.api_key = api_key if api_key is not None else os.environ.get("RAQEEB_EMBED_API_KEY", "")
+        if not self.api_key:
+            raise ValueError("RAQEEB_EMBED_API_KEY is required when using APIEmbedder.")
+        default_qp, default_pp = get_model_prefixes(self.model_name)
+        env_qp = os.environ.get("RAQEEB_QUERY_PREFIX")
+        env_pp = os.environ.get("RAQEEB_PASSAGE_PREFIX")
+        self.query_prefix = env_qp if query_prefix is None and env_qp is not None else (default_qp if query_prefix is None else query_prefix)
+        self.passage_prefix = env_pp if passage_prefix is None and env_pp is not None else (default_pp if passage_prefix is None else passage_prefix)
+        self.timeout = timeout
+
+    def _post_embeddings(self, inputs: list[str]) -> np.ndarray:
+        payload = json.dumps({"model": self.model_name, "input": inputs}).encode("utf-8")
+        req = urllib.request.Request(
+            self.api_url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.api_key}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"Embedding API HTTP {exc.code}: {detail}") from exc
+
+        data = sorted(body["data"], key=lambda d: d["index"])
+        return l2_normalize(np.array([d["embedding"] for d in data], dtype=np.float32))
+
+    def embed_passages(self, texts: list[str]) -> np.ndarray:
+        prefixed = [f"{self.passage_prefix}{t}" for t in texts]
+        return self._post_embeddings(prefixed)
+
+    def embed_query(self, text: str) -> np.ndarray:
+        prefixed = f"{self.query_prefix}{text}"
+        return self._post_embeddings([prefixed])[0]
+
+
+def create_embedder(model_name: str | None = None, backend: str | None = None) -> Embedder:
+    """Create an API or local SentenceTransformer embedder from arguments/env."""
+    chosen = (backend or os.environ.get("RAQEEB_EMBED_BACKEND", "")).strip().lower()
+    if not chosen:
+        chosen = "api" if (os.environ.get("RAQEEB_EMBED_API_KEY") or os.environ.get("RAQEEB_EMBED_API_URL")) else "local"
+    if chosen == "api":
+        return APIEmbedder(model_name=model_name)
+    if chosen == "local":
+        return SentenceTransformerEmbedder(model_name=model_name)
+    raise ValueError(f"Unknown embed backend: {chosen!r} (expected 'api' or 'local')")
+
+
 def sha256_file(path: Path) -> str:
     """Compute SHA-256 hex digest of a file."""
     h = hashlib.sha256()
@@ -125,7 +195,7 @@ def build_index(
         raise ValueError(f"No chunks found in {chunks_path}")
 
     if embedder is None:
-        embedder = SentenceTransformerEmbedder(model_name=model_name)
+        embedder = create_embedder(model_name=model_name)
 
     texts = [c[text_field] for c in chunks]
     embeddings = l2_normalize(embedder.embed_passages(texts))
@@ -208,7 +278,7 @@ class KBIndex:
 
     def _get_embedder(self) -> Embedder:
         if self._embedder is None:
-            self._embedder = SentenceTransformerEmbedder(model_name=self.meta["model"])
+            self._embedder = create_embedder(model_name=self.meta["model"])
         return self._embedder
 
     def search(

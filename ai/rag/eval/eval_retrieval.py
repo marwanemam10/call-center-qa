@@ -13,8 +13,8 @@ from ai.rag.index import (
     DEFAULT_INDEX_DIR,
     Embedder,
     KBIndex,
-    SentenceTransformerEmbedder,
     build_index,
+    create_embedder,
     l2_normalize,
     load_chunks,
 )
@@ -200,7 +200,7 @@ def main() -> None:
 
     chunks = load_chunks(args.chunks)
     queries = load_queries(args.queries)
-    embedder = SentenceTransformerEmbedder(model_name=args.model)
+    embedder = create_embedder(model_name=args.model)
 
     # Ensure persistent index for Variant C is built and verified
     build_index(chunks_path=args.chunks, out_dir=args.index_dir, embedder=embedder)
