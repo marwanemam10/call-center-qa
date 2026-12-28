@@ -59,7 +59,7 @@ ai/
 │   ├── config.py                   # Shared RAGConfig (model, window, stride, top_n, targets)
 │   ├── chunker.py                  # Pure YAML -> JSONL chunker
 │   ├── build_chunks.py             # CLI to rebuild kb_chunks.jsonl & kb_excluded.jsonl
-│   ├── bundle.py                   # list_kb_keys(), get_sop_bundle()
+│   ├── bundle.py                       # list_kb_keys(), get_sop_bundle()
 │   ├── checklist.py                # build_checklist(), render_checklist_for_prompt()
 │   ├── index.py                    # DeepInfraEmbedder (disk-cached), KBIndex, build_index()
 │   ├── call_analysis.py            # load_call(), guess_category(), match_evidence(), match_facts(), compare_with_expected()
@@ -181,7 +181,7 @@ print(agent_input.checklist_prompt_text)
 | `fact_matches` | `list[TurnFacts]` | **Hint only:** top-5 KB facts per employee turn across the whole KB (with `cross_category`) | `[TurnFacts(...)]` |
 
 - **Evidence hints vs verdicts:** `evidence_candidates` and `fact_matches` are **retrieval hints only**. Agent 1 must never treat them as `done`/`missed` verdicts.
-- **Reference files:** [call-1.agent_input.json](file:///d:/call-center-qa/ai/rag/examples/call-1.agent_input.json) and [agent_input.schema.json](file:///d:/call-center-qa/ai/rag/examples/agent_input.schema.json).
+- **Reference files:** [call-1.agent_input.json](rag/examples/call-1.agent_input.json) and [agent_input.schema.json](rag/examples/agent_input.schema.json).
 
 ---
 
@@ -227,7 +227,7 @@ print(agent_input.checklist_prompt_text)
 
 ## 11. Evaluation Results
 
-From [REPORT.md](file:///d:/call-center-qa/ai/rag/REPORT.md) (`BAAI/bge-m3` via DeepInfra, `kb_version: 2026-12-28.2`):
+From [REPORT.md](rag/REPORT.md) (`BAAI/bge-m3` via DeepInfra, `kb_version: 2026-12-28.2`):
 
 | Variant | Split | R@3 | MRR | Route@1 | Maj@5 |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -263,6 +263,6 @@ From [REPORT.md](file:///d:/call-center-qa/ai/rag/REPORT.md) (`BAAI/bge-m3` via 
 
 ## 14. Hand-Over to Agent 1
 
-- **What Agent 1 receives:** One `AgentInput` object from `prepare_agent_input(call_json, kb_key=...)` (see [call-1.agent_input.json](file:///d:/call-center-qa/ai/rag/examples/call-1.agent_input.json) and [agent_input.schema.json](file:///d:/call-center-qa/ai/rag/examples/agent_input.schema.json)).
-- **What Agent 1 must output:** Per-item QA grading (`done` / `missed` / `not_applicable` / `unclear` / `violated`) with cited `item_id`s and turn evidence (exact output schema is defined in the Agent 1 task).
+- **What Agent 1 receives:** One `AgentInput` object from `prepare_agent_input(call_json, kb_key=...)` (see [call-1.agent_input.json](rag/examples/call-1.agent_input.json) and [agent_input.schema.json](rag/examples/agent_input.schema.json)).
+- **What Agent 1 must output:** Defined in the Agent 1 task brief (exact output schema and statuses live there).
 - **Rule for Agent 1:** Always read the **full transcript** (`agent_input.call.turns`) and `agent_input.checklist_prompt_text`. Treat `evidence_candidates` and `fact_matches` as **hints only**, never as ground truth.

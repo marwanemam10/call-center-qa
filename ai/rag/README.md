@@ -1,6 +1,6 @@
 # `ai/rag` — Developer & Agent 1 Package Guide
 
-The `ai/rag` package builds deterministic SOP checklists from the RAQEEB knowledge base and retrieves candidate evidence turns and facts from diarized call transcripts. **It only retrieves and prepares—it never grades a call.** The single entry point for Agent 1 is `prepare_agent_input()` in [pipeline.py](file:///d:/call-center-qa/ai/rag/pipeline.py).
+The `ai/rag` package builds deterministic SOP checklists from the RAQEEB knowledge base and retrieves candidate evidence turns and facts from diarized call transcripts. **It only retrieves and prepares—it never grades a call.** The single entry point for Agent 1 is `prepare_agent_input()` in [pipeline.py](pipeline.py).
 
 For environment setup and everyday PowerShell commands, see [ai/README.md](../README.md).
 
@@ -45,7 +45,6 @@ Deterministic SOP lookup by `kb_key` (no embeddings, no network).
 - `SOPBundle(BaseModel)`: `kb_key`, `kb_version`, `bank_ar`, `group`, `name_ar`, `name_en`, `registered_phone_required`, `verification_profile`, `global_steps`, `category_steps` (sorted by `order`), `facts`, `pitfalls`, `overrides`, `excluded_ids`.
 - `list_kb_keys(kb_path=DEFAULT_KB_PATH) -> list[str]`
 - `get_sop_bundle(kb_key: str, kb_path=DEFAULT_KB_PATH) -> SOPBundle`
-- `render_for_prompt(bundle: SOPBundle) -> str`: **deprecated** (kept for backwards compatibility; use `render_checklist_for_prompt` instead).
 
 ### `ai/rag/checklist.py`
 Deterministic Arabic checklist builder and prompt renderer (no LLM, no network).
@@ -219,7 +218,7 @@ Real rendered output for `LOAN_INSTALLMENT` (`render_checklist_for_prompt`):
 
 All unit tests use `FakeEmbedder` (or `httpx.MockTransport`) and **never call the network by default**:
 - `test_chunker.py`: chunk counts (`101`), `DN-F04` excluded, verbatim text, determinism, `kb_chunks.jsonl` sync check.
-- `test_bundle.py`: `list_kb_keys()`, `UnknownCategoryError`, `CARD_LOST_STOLEN` override, `render_for_prompt` determinism.
+- `test_bundle.py`: `list_kb_keys()`, `UnknownCategoryError`, `CARD_LOST_STOLEN` override and step order.
 - `test_checklist.py`: `G-PHONE` modes (`never`/`always`/`when_action`), `G-V02` exception note, `G-VERIFY` 5 alternatives, `render_checklist_for_prompt` coverage.
 - `test_index.py`: `FakeEmbedder` filtered search, `StaleIndexError`, `DeepInfraEmbedder` batching/retries/disk cache, opt-in `@pytest.mark.api` and `@pytest.mark.slow`.
 - `test_call_analysis.py`: `call-1.json` role detection & corrections, `from_diarization` / `from_ticket`, mixed-speaker warning, word-window multi-fact turn, `sub_item_matches` + `evidence_union`, `compare_with_expected`.

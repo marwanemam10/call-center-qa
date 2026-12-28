@@ -1,26 +1,14 @@
-"""Deterministic SOP bundle loader and prompt renderer for Agent 1."""
+"""Deterministic SOP bundle loader for Agent 1."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel
 
-from ai.rag.chunker import SEVERITY_AR, load_kb
+from ai.rag.chunker import load_kb
 
 DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
-
-PHONE_MODE_AR: dict[str, str] = {
-    "never": "غير مطلوب",
-    "when_action": "مطلوب عند تنفيذ إجراء فعلي",
-    "always": "مطلوب دائماً",
-}
-
-VERIFICATION_PROFILE_AR: dict[str, str] = {
-    "standard": "قياسي (التحقق قبل أي إفصاح أو إجراء)",
-    "lost_card_override": "استثناء كارت مسروق/مفقود (قفل الكارت أولاً ثم التحقق)",
-}
 
 
 class UnknownCategoryError(KeyError):
@@ -126,101 +114,3 @@ def get_sop_bundle(kb_key: str, kb_path: Path = DEFAULT_KB_PATH) -> SOPBundle:
         overrides=overrides,
         excluded_ids=excluded_ids,
     )
-
-
-def _format_item_extras(item: dict[str, Any]) -> list[str]:
-    """Format all grading/routing metadata fields present on a KB item."""
-    extras: list[str] = []
-
-    if "mandatory" in item and item["mandatory"] is not None:
-        extras.append("إلزامي" if item["mandatory"] else "شرطي/اختياري")
-    if item.get("applies_when"):
-        extras.append(f"شرط التطبيق: {item['applies_when']}")
-    if "order" in item and item["order"] is not None:
-        extras.append(f"الترتيب: {item['order']}")
-    if "order_matters" in item and item["order_matters"] is not None:
-        extras.append(f"الترتيب مهم: {'نعم' if item['order_matters'] else 'لا'}")
-    if item.get("any_order"):
-        extras.append("أي ترتيب مقبول")
-    if item.get("must_precede"):
-        extras.append(f"يجب أن يسبق: {item['must_precede']}")
-    if item.get("position"):
-        extras.append(f"الموضع: {item['position']}")
-    if item.get("evidence_source"):
-        extras.append(f"مصدر الدليل: {item['evidence_source']}")
-    if item.get("product"):
-        extras.append(f"المنتج: {item['product']}")
-    if item.get("not_applicable_for"):
-        extras.append(f"لا ينطبق على: {', '.join(item['not_applicable_for'])}")
-    if item.get("sub_items"):
-        subs = "، ".join(f"{s['id']}: {s['text_ar']}" for s in item["sub_items"])
-        extras.append(f"بنود فرعية: {subs}")
-    if item.get("approved_alternatives"):
-        alts = "، ".join(f"{a['id']}: {a['text_ar']}" for a in item["approved_alternatives"])
-        extras.append(f"البدائل المعتمدة: {alts}")
-    if item.get("values"):
-        extras.append(f"قيم مرجعية: {json.dumps(item['values'], ensure_ascii=False, sort_keys=True)}")
-    if item.get("detect"):
-        extras.append(f"تلميح الكشف: {item['detect']}")
-
-    return extras
-
-
-def _format_item_line(item: dict[str, Any]) -> str:
-    """Format a single step, fact, or pitfall for the LLM prompt."""
-    item_id = item["id"]
-    sev = item.get("severity")
-    sev_tag = f" [{SEVERITY_AR[sev]}]" if sev in SEVERITY_AR else ""
-    text = item.get("text_ar") or item.get("ar") or ""
-    lines = [f"- [{item_id}]{sev_tag} {text}"]
-    for extra in _format_item_extras(item):
-        lines.append(f"  * {extra}")
-    return "\n".join(lines)
-
-
-def render_for_prompt(bundle: SOPBundle) -> str:
-    """DEPRECATED: use `ai.rag.checklist.render_checklist_for_prompt(build_checklist(bundle))` instead."""
-    phone_ar = PHONE_MODE_AR.get(bundle.registered_phone_required, bundle.registered_phone_required)
-    verif_ar = VERIFICATION_PROFILE_AR.get(bundle.verification_profile, bundle.verification_profile)
-
-    sections: list[str] = [
-        "\n".join(
-            [
-                f"=== SOP: {bundle.name_ar} ({bundle.name_en}) | {bundle.kb_key} ===",
-                f"المجموعة: {bundle.group} | إصدار KB: {bundle.kb_version}",
-                f"الرقم المسجل: {phone_ar} | نمط التحقق: {verif_ar}",
-            ]
-        )
-    ]
-
-    if bundle.overrides:
-        global_by_id = {s["id"]: s for s in bundle.global_steps}
-        ov_lines = ["## استثناءات خاصة بالفئة (Overrides)"]
-        for ov in bundle.overrides:
-            gid = ov["global_step"]
-            g_step = global_by_id.get(gid)
-            g_name = g_step["text_ar"] if g_step else gid
-            ov_lines.append(f"- [OVERRIDE::{gid}] استثناء على ({gid} — {g_name}): {ov['behavior']}")
-        sections.append("\n".join(ov_lines))
-
-    if bundle.global_steps:
-        lines = ["## الخطوات العامة (Global Steps)"]
-        lines.extend(_format_item_line(s) for s in bundle.global_steps)
-        sections.append("\n".join(lines))
-
-    if bundle.category_steps:
-        lines = ["## خطوات الفئة المطلوبة (Category Steps)"]
-        lines.extend(_format_item_line(s) for s in bundle.category_steps)
-        sections.append("\n".join(lines))
-
-    if bundle.facts:
-        lines = ["## الحقائق والسياسات المعتمدة (Facts)"]
-        lines.extend(_format_item_line(f) for f in bundle.facts)
-        sections.append("\n".join(lines))
-
-    if bundle.pitfalls:
-        lines = ["## المحظورات والمخالفات (Pitfalls)"]
-        lines.extend(_format_item_line(p) for p in bundle.pitfalls)
-        sections.append("\n".join(lines))
-
-    return "\n\n".join(sections)
