@@ -167,6 +167,12 @@ Supported providers: `--provider hybrid` (default), `--provider gemini`, `--prov
 
 ---
 
+## AI / RAG Layer
+
+The RAG and checklist preparation layer (`ai/kb/`, `ai/rag/`, `ai/demo/`) builds deterministic SOP checklists and retrieves candidate evidence/facts for Agent 1. See [`ai/README.md`](ai/README.md) for setup, commands, `AgentInput` schema, and hand-over details.
+
+---
+
 ## Notes on Branches & Git Hygiene
 
 - Do **not** commit `.env`, virtual environments, `__pycache__`, or temporary audio recordings unless explicitly intended.
