@@ -172,3 +172,9 @@ def test_deterministic_consecutive_runs(tmp_path: Path):
 
     assert (dir1 / "kb_chunks.jsonl").read_bytes() == (dir2 / "kb_chunks.jsonl").read_bytes()
     assert (dir1 / "kb_excluded.jsonl").read_bytes() == (dir2 / "kb_excluded.jsonl").read_bytes()
+
+
+def test_committed_chunks_match_fresh_build(tmp_path: Path):
+    build_chunks(KB_PATH, tmp_path)
+    assert Path("ai/rag/data/kb_chunks.jsonl").read_bytes() == (tmp_path / "kb_chunks.jsonl").read_bytes()
+    assert Path("ai/rag/data/kb_excluded.jsonl").read_bytes() == (tmp_path / "kb_excluded.jsonl").read_bytes()

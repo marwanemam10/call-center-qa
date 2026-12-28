@@ -6,11 +6,12 @@ import json
 import shutil
 from pathlib import Path
 
+import httpx
 import numpy as np
 import pytest
 
 from ai.rag.index import (
-    APIEmbedder,
+    DeepInfraEmbedder,
     Hit,
     KBIndex,
     SentenceTransformerEmbedder,
@@ -24,7 +25,9 @@ CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
 
 
 class FakeEmbedder:
-    """Deterministic bag-of-trigrams embedder for fast unit tests (no downloads)."""
+    """Deterministic bag-of-trigrams embedder for fast unit tests (no network)."""
+
+    backend_name = "fake"
 
     def __init__(self, model_name: str = "fake-trigram", dim: int = 128) -> None:
         self.model_name = model_name
@@ -57,6 +60,8 @@ def test_build_load_and_filtered_search(tmp_path: Path):
     embedder = FakeEmbedder()
     meta = build_index(chunks_path=CHUNKS_PATH, out_dir=idx_dir, embedder=embedder)
 
+    assert meta["backend"] == "fake"
+    assert meta["model"] == "fake-trigram"
     assert meta["chunk_count"] == 101
     assert meta["dim"] == 128
     assert (idx_dir / "embeddings.npy").exists()
@@ -65,14 +70,12 @@ def test_build_load_and_filtered_search(tmp_path: Path):
 
     index = KBIndex.load(idx_dir, chunks_path=CHUNKS_PATH, embedder=embedder)
 
-    # Filtered search restricts strictly to kb_key
     hits = index.search("غرامة التأخير 2% بحد أدنى 30 جنيه", kb_key="LOAN_INSTALLMENT", k=5)
     assert len(hits) > 0
     assert all(isinstance(h, Hit) for h in hits)
     assert all(h.metadata["kb_key"] == "LOAN_INSTALLMENT" for h in hits)
     assert hits[0].metadata["item_id"] == "LI-F03"
 
-    # include_global=True allows GLOBAL alongside kb_key
     hits_with_global = index.search(
         "التحقق من هوية العميل بالبيانات الأساسية",
         kb_key="LOAN_INSTALLMENT",
@@ -82,7 +85,6 @@ def test_build_load_and_filtered_search(tmp_path: Path):
     assert any(h.metadata["kb_key"] == "GLOBAL" for h in hits_with_global)
     assert all(h.metadata["kb_key"] in {"LOAN_INSTALLMENT", "GLOBAL"} for h in hits_with_global)
 
-    # section_types filter
     step_hits = index.search(
         "مراجعة بيانات القرض",
         kb_key="LOAN_INSTALLMENT",
@@ -101,68 +103,94 @@ def test_stale_index_raises(tmp_path: Path):
     embedder = FakeEmbedder()
     build_index(chunks_path=chunks_copy, out_dir=idx_dir, embedder=embedder)
 
-    # Mutate chunks file -> hash mismatch must raise StaleIndexError
     with chunks_copy.open("a", encoding="utf-8") as f:
-        f.write(json.dumps({"chunk_id": "EXTRA::1", "text": "x", "embed_text": "x", "metadata": {"kb_version": "1"}}) + "\n")
+        f.write(
+            json.dumps(
+                {"chunk_id": "EXTRA::1", "text": "x", "embed_text": "x", "metadata": {"kb_version": "1"}}
+            )
+            + "\n"
+        )
 
     with pytest.raises(StaleIndexError, match="Stale index"):
         KBIndex.load(idx_dir, chunks_path=chunks_copy, embedder=embedder)
 
 
-def test_api_embedder_and_create_embedder(monkeypatch):
-    class _FakeResponse:
-        def __init__(self, payload: dict) -> None:
-            self._data = json.dumps(payload).encode("utf-8")
+def test_deepinfra_missing_key_raises(monkeypatch):
+    monkeypatch.setattr("ai.rag.index.load_dotenv", lambda: False)
+    monkeypatch.delenv("DEEPINFRA_API_KEY", raising=False)
+    monkeypatch.delenv("RAQEEB_EMBED_BACKEND", raising=False)
+    with pytest.raises(ValueError, match="DEEPINFRA_API_KEY"):
+        create_embedder()
 
-        def read(self) -> bytes:
-            return self._data
 
-        def __enter__(self):
-            return self
+def test_deepinfra_batching_retries_and_disk_cache(tmp_path: Path, monkeypatch):
+    calls: list[list[str]] = []
+    attempt_counter = {"n": 0}
 
-        def __exit__(self, *args):
-            return False
+    def handler(request: httpx.Request) -> httpx.Response:
+        attempt_counter["n"] += 1
+        if attempt_counter["n"] == 1:
+            return httpx.Response(429, json={"error": "rate_limit"})
+        body = json.loads(request.content.decode("utf-8"))
+        inputs = body["input"]
+        calls.append(inputs)
+        data = [
+            {"index": i, "embedding": [float(i + 1), 3.0, 4.0]}
+            for i in range(len(inputs))
+        ]
+        return httpx.Response(200, json={"data": data})
 
-    seen: dict = {}
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
 
-    def fake_urlopen(req, timeout=60.0):
-        seen["url"] = req.full_url
-        seen["auth"] = req.headers.get("Authorization")
-        body = json.loads(req.data.decode("utf-8"))
-        seen["model"] = body["model"]
-        # Return out-of-order indices to verify sorting by index
-        return _FakeResponse(
-            {
-                "data": [
-                    {"index": 1, "embedding": [0.0, 3.0, 4.0]},
-                    {"index": 0, "embedding": [3.0, 0.0, 4.0]},
-                ]
-            }
-        )
+    def mock_client(*args, **kwargs):
+        kwargs["transport"] = transport
+        return real_client(*args, **kwargs)
 
-    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
-    monkeypatch.setenv("RAQEEB_EMBED_API_URL", "https://example.com/v1")
-    monkeypatch.setenv("RAQEEB_EMBED_API_KEY", "test-key")
-    monkeypatch.setenv("RAQEEB_EMBED_MODEL", "SovereignEG/embeddinggemma-300m")
+    monkeypatch.setattr("httpx.Client", mock_client)
+    monkeypatch.setattr("time.sleep", lambda _: None)
 
-    emb = create_embedder()
-    assert isinstance(emb, APIEmbedder)
-    vecs = emb.embed_passages(["a", "b"])
-    assert seen["url"] == "https://example.com/v1/embeddings"
-    assert seen["auth"] == "Bearer test-key"
-    assert seen["model"] == "SovereignEG/embeddinggemma-300m"
-    assert vecs.shape == (2, 3)
-    assert np.allclose(np.linalg.norm(vecs, axis=1), 1.0)
+    emb = DeepInfraEmbedder(
+        api_key="dummy-key",
+        cache_dir=tmp_path / "cache",
+        batch_size=32,
+        max_retries=3,
+    )
 
-    monkeypatch.delenv("RAQEEB_EMBED_API_URL")
-    monkeypatch.delenv("RAQEEB_EMBED_API_KEY")
+    texts = [f"نص تجريبي {i}" for i in range(35)]
+    vecs1 = emb.embed_passages(texts)
+    assert vecs1.shape == (35, 3)
+    assert np.allclose(np.linalg.norm(vecs1, axis=1), 1.0)
+    # 35 texts -> 2 batches (32 + 3), first batch retried once on 429
+    assert [len(c) for c in calls] == [32, 3]
+
+    # Second run must hit disk cache and make 0 HTTP calls
+    calls.clear()
+    vecs2 = emb.embed_passages(texts)
+    assert calls == []
+    assert np.allclose(vecs1, vecs2)
+
+    monkeypatch.setenv("RAQEEB_EMBED_BACKEND", "local")
     assert isinstance(create_embedder(), SentenceTransformerEmbedder)
+
+
+@pytest.mark.api
+def test_live_deepinfra_api_single_query(tmp_path: Path):
+    emb = DeepInfraEmbedder(cache_dir=tmp_path / "cache")
+    vec = emb.embed_query("غرامة التأخير على قسط القرض كام؟")
+    assert vec.ndim == 1
+    assert vec.shape[0] > 0
+    assert np.isclose(np.linalg.norm(vec), 1.0, atol=1e-4)
 
 
 @pytest.mark.slow
 def test_real_bge_m3_index_and_search(tmp_path: Path):
     idx_dir = tmp_path / "bge_index"
-    build_index(chunks_path=CHUNKS_PATH, out_dir=idx_dir, model_name="BAAI/bge-m3")
+    build_index(
+        chunks_path=CHUNKS_PATH,
+        out_dir=idx_dir,
+        embedder=SentenceTransformerEmbedder(model_name="BAAI/bge-m3"),
+    )
     index = KBIndex.load(idx_dir, chunks_path=CHUNKS_PATH)
     hits = index.search("غرامة التأخير على قسط القرض كام؟", kb_key="LOAN_INSTALLMENT", k=3)
     assert any(h.metadata["item_id"] == "LI-F03" for h in hits)

@@ -4,18 +4,21 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import urllib.error
-import urllib.request
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+import httpx
 import numpy as np
+from dotenv import load_dotenv
 
 DEFAULT_MODEL = "BAAI/bge-m3"
-DEFAULT_API_URL = "https://api.openai.com/v1/embeddings"
+DEFAULT_BACKEND = "deepinfra"
+DEFAULT_DEEPINFRA_URL = "https://api.deepinfra.com/v1/openai/embeddings"
 DEFAULT_CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
 DEFAULT_INDEX_DIR = Path("ai/rag/data/index")
+DEFAULT_CACHE_DIR = DEFAULT_INDEX_DIR / "cache"
 
 
 class StaleIndexError(RuntimeError):
@@ -36,6 +39,7 @@ class Embedder(Protocol):
     """Minimal embedding interface so tests can swap in a deterministic fake."""
 
     model_name: str
+    backend_name: str
 
     def embed_passages(self, texts: list[str]) -> np.ndarray:
         """Embed a list of passage strings into L2-normalized float32 vectors."""
@@ -64,7 +68,9 @@ def l2_normalize(vectors: np.ndarray) -> np.ndarray:
 
 
 class SentenceTransformerEmbedder:
-    """Lazy-loading SentenceTransformer wrapper with per-model prefixes."""
+    """Optional lazy-loading local SentenceTransformer wrapper."""
+
+    backend_name = "local"
 
     def __init__(
         self,
@@ -100,71 +106,130 @@ class SentenceTransformerEmbedder:
         return l2_normalize(vec)
 
 
-class APIEmbedder:
-    """OpenAI-compatible /v1/embeddings HTTP client (zero extra dependencies)."""
+class DeepInfraEmbedder:
+    """DeepInfra OpenAI-compatible embeddings client with batching, retries, and disk cache."""
+
+    backend_name = "deepinfra"
 
     def __init__(
         self,
         model_name: str | None = None,
         api_url: str | None = None,
         api_key: str | None = None,
+        cache_dir: Path | None = DEFAULT_CACHE_DIR,
+        batch_size: int = 32,
+        timeout: float = 60.0,
+        max_retries: int = 3,
         query_prefix: str | None = None,
         passage_prefix: str | None = None,
-        timeout: float = 60.0,
     ) -> None:
+        load_dotenv()
         self.model_name = model_name or os.environ.get("RAQEEB_EMBED_MODEL", DEFAULT_MODEL)
-        raw_url = (api_url or os.environ.get("RAQEEB_EMBED_API_URL", DEFAULT_API_URL)).rstrip("/")
-        self.api_url = raw_url if raw_url.endswith("/embeddings") else f"{raw_url}/embeddings"
-        self.api_key = api_key if api_key is not None else os.environ.get("RAQEEB_EMBED_API_KEY", "")
-        if not self.api_key:
-            raise ValueError("RAQEEB_EMBED_API_KEY is required when using APIEmbedder.")
-        default_qp, default_pp = get_model_prefixes(self.model_name)
-        env_qp = os.environ.get("RAQEEB_QUERY_PREFIX")
-        env_pp = os.environ.get("RAQEEB_PASSAGE_PREFIX")
-        self.query_prefix = env_qp if query_prefix is None and env_qp is not None else (default_qp if query_prefix is None else query_prefix)
-        self.passage_prefix = env_pp if passage_prefix is None and env_pp is not None else (default_pp if passage_prefix is None else passage_prefix)
+        self.api_url = api_url or os.environ.get("RAQEEB_EMBED_API_URL", DEFAULT_DEEPINFRA_URL)
+        self._api_key = api_key if api_key is not None else os.environ.get("DEEPINFRA_API_KEY", "")
+        if not self._api_key:
+            raise ValueError(
+                "DEEPINFRA_API_KEY is missing. Set it in your environment or .env file."
+            )
+        self.cache_dir = cache_dir
+        self.batch_size = batch_size
         self.timeout = timeout
+        self.max_retries = max_retries
+        default_qp, default_pp = get_model_prefixes(self.model_name)
+        self.query_prefix = default_qp if query_prefix is None else query_prefix
+        self.passage_prefix = default_pp if passage_prefix is None else passage_prefix
 
-    def _post_embeddings(self, inputs: list[str]) -> np.ndarray:
-        payload = json.dumps({"model": self.model_name, "input": inputs}).encode("utf-8")
-        req = urllib.request.Request(
-            self.api_url,
-            data=payload,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {self.api_key}",
-            },
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")
-            raise RuntimeError(f"Embedding API HTTP {exc.code}: {detail}") from exc
+    def _cache_path(self, text: str) -> Path | None:
+        if self.cache_dir is None:
+            return None
+        digest = hashlib.sha256(f"{self.model_name}\0{text}".encode("utf-8")).hexdigest()
+        return self.cache_dir / f"{digest}.npy"
 
-        data = sorted(body["data"], key=lambda d: d["index"])
-        return l2_normalize(np.array([d["embedding"] for d in data], dtype=np.float32))
+    def _post_batch(self, client: httpx.Client, batch: list[str]) -> np.ndarray:
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self._api_key}",
+        }
+        payload = {"model": self.model_name, "input": batch}
+
+        last_exc: Exception | None = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                resp = client.post(self.api_url, headers=headers, json=payload)
+                if resp.status_code in (429, 500, 502, 503, 504):
+                    raise httpx.HTTPStatusError(
+                        f"Retryable HTTP {resp.status_code}",
+                        request=resp.request,
+                        response=resp,
+                    )
+                resp.raise_for_status()
+                body = resp.json()
+                data = sorted(body["data"], key=lambda d: d["index"])
+                return l2_normalize(np.array([d["embedding"] for d in data], dtype=np.float32))
+            except (httpx.HTTPStatusError, httpx.TransportError) as exc:
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code not in (
+                    429,
+                    500,
+                    502,
+                    503,
+                    504,
+                ):
+                    raise RuntimeError(
+                        f"DeepInfra API error HTTP {exc.response.status_code}"
+                    ) from exc
+                last_exc = exc
+                if attempt < self.max_retries:
+                    time.sleep(2**attempt)
+        raise RuntimeError(f"DeepInfra API failed after {self.max_retries + 1} attempts") from last_exc
+
+    def _embed_texts(self, texts: list[str]) -> np.ndarray:
+        if not texts:
+            return np.empty((0, 0), dtype=np.float32)
+
+        results: list[np.ndarray | None] = [None] * len(texts)
+        missing_indices: list[int] = []
+
+        for idx, txt in enumerate(texts):
+            cpath = self._cache_path(txt)
+            if cpath is not None and cpath.exists():
+                results[idx] = np.load(cpath)
+            else:
+                missing_indices.append(idx)
+
+        if missing_indices:
+            if self.cache_dir is not None:
+                self.cache_dir.mkdir(parents=True, exist_ok=True)
+            with httpx.Client(timeout=self.timeout) as client:
+                for start in range(0, len(missing_indices), self.batch_size):
+                    batch_idxs = missing_indices[start : start + self.batch_size]
+                    batch_texts = [texts[i] for i in batch_idxs]
+                    vecs = self._post_batch(client, batch_texts)
+                    for local_i, orig_i in enumerate(batch_idxs):
+                        vec = l2_normalize(vecs[local_i])
+                        results[orig_i] = vec
+                        cpath = self._cache_path(texts[orig_i])
+                        if cpath is not None:
+                            np.save(cpath, vec.astype(np.float32))
+
+        return np.vstack([r for r in results if r is not None]).astype(np.float32)
 
     def embed_passages(self, texts: list[str]) -> np.ndarray:
         prefixed = [f"{self.passage_prefix}{t}" for t in texts]
-        return self._post_embeddings(prefixed)
+        return self._embed_texts(prefixed)
 
     def embed_query(self, text: str) -> np.ndarray:
         prefixed = f"{self.query_prefix}{text}"
-        return self._post_embeddings([prefixed])[0]
+        return self._embed_texts([prefixed])[0]
 
 
 def create_embedder(model_name: str | None = None, backend: str | None = None) -> Embedder:
-    """Create an API or local SentenceTransformer embedder from arguments/env."""
-    chosen = (backend or os.environ.get("RAQEEB_EMBED_BACKEND", "")).strip().lower()
-    if not chosen:
-        chosen = "api" if (os.environ.get("RAQEEB_EMBED_API_KEY") or os.environ.get("RAQEEB_EMBED_API_URL")) else "local"
-    if chosen == "api":
-        return APIEmbedder(model_name=model_name)
+    """Create an embedder selected by `RAQEEB_EMBED_BACKEND` (default 'deepinfra')."""
+    chosen = (backend or os.environ.get("RAQEEB_EMBED_BACKEND", DEFAULT_BACKEND)).strip().lower()
+    if chosen == "deepinfra":
+        return DeepInfraEmbedder(model_name=model_name)
     if chosen == "local":
         return SentenceTransformerEmbedder(model_name=model_name)
-    raise ValueError(f"Unknown embed backend: {chosen!r} (expected 'api' or 'local')")
+    raise ValueError(f"Unknown embed backend: {chosen!r} (expected 'deepinfra' or 'local')")
 
 
 def sha256_file(path: Path) -> str:
@@ -209,6 +274,7 @@ def build_index(
         json.dump(ids, f, ensure_ascii=False, indent=2)
 
     meta = {
+        "backend": getattr(embedder, "backend_name", "custom"),
         "model": embedder.model_name,
         "dim": int(embeddings.shape[1]),
         "kb_version": kb_version,
@@ -278,7 +344,10 @@ class KBIndex:
 
     def _get_embedder(self) -> Embedder:
         if self._embedder is None:
-            self._embedder = create_embedder(model_name=self.meta["model"])
+            self._embedder = create_embedder(
+                model_name=self.meta["model"],
+                backend=self.meta.get("backend"),
+            )
         return self._embedder
 
     def search(
