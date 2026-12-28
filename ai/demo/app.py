@@ -1,6 +1,7 @@
 """RAQEEB RAG + Checklist Demo App (Streamlit) — retrieval & similarity only, no LLM."""
 from __future__ import annotations
 
+import html
 import json
 import os
 import sys
@@ -47,6 +48,7 @@ def _inject_rtl_css() -> None:
         .rtl-box { direction: rtl; text-align: right; }
         .turn-emp { background-color: #eef5ff; padding: 10px; border-radius: 8px; margin-bottom: 6px; direction: rtl; text-align: right; }
         .turn-cust { background-color: #f6f7f9; padding: 10px; border-radius: 8px; margin-bottom: 6px; direction: rtl; text-align: right; }
+        mark.win-hl { background-color: #fff3a8; padding: 1px 3px; border-radius: 3px; }
         </style>
         """,
         unsafe_allow_html=True,
@@ -69,7 +71,7 @@ def _check_password_gate() -> bool:
         return True
     if st.session_state.get("demo_authed"):
         return True
-    pw = st.text_input("أدخل كلمة المرور للدخول (Demo Password)", type="password")
+    pw = st.text_input("أدخل كلمة المرور للدخول", type="password")
     if pw == expected_pw:
         st.session_state["demo_authed"] = True
         st.rerun()
@@ -94,6 +96,14 @@ def _severity_badge(sev: str | None) -> str:
     return mapping.get(sev or "", "⚪ معلومة")
 
 
+def _highlight_window(full_text: str, window_text: str) -> str:
+    esc_full = html.escape(full_text)
+    esc_win = html.escape(window_text)
+    if esc_win and esc_win in esc_full:
+        return esc_full.replace(esc_win, f"<mark class='win-hl'>{esc_win}</mark>", 1)
+    return f"{esc_full}<br/><small>النافذة: <mark class='win-hl'>{esc_win}</mark></small>"
+
+
 def main() -> None:
     st.set_page_config(page_title="RAQEEB RAG Demo", layout="wide")
     load_dotenv()
@@ -103,14 +113,16 @@ def main() -> None:
         return
 
     cfg = get_config()
-    st.title("RAQEEB — RAG & Checklist Demo")
+    st.title("رقيب — عرض استرجاع المعرفة وقائمة التحقق")
     st.caption(
-        "عرض استرجاع المعرفة والـ Checklist فقط (بدون LLM، وبدون إصدار أحكام). "
-        "Retrieval & similarity only — not a grading verdict."
+        "RAQEEB RAG & Checklist Demo — Retrieval & similarity only (no LLM, no grading verdict)."
     )
 
     kb_meta = load_kb(cfg.kb_path)
     kb_version = str(kb_meta.get("kb_version", ""))
+    cat_name_by_key = {
+        str(c["category_id"]): str(c["name_ar"]) for c in kb_meta.get("categories", [])
+    }
     status, idx_meta = get_index_status(cfg.index_dir, cfg.chunks_path)
     api_key_present = bool(_get_secret("DEEPINFRA_API_KEY"))
 
@@ -124,7 +136,7 @@ def main() -> None:
         if idx_meta:
             st.caption(f"Chunks: {idx_meta.get('chunk_count')} | Dim: {idx_meta.get('dim')}")
 
-        if st.button("إعادة بناء الفهرس (Rebuild Index)"):
+        if st.button("إعادة بناء الفهرس"):
             before = _cache_count()
             with st.spinner("جاري بناء الفهرس..."):
                 build_index(cfg.chunks_path, cfg.index_dir)
@@ -134,7 +146,8 @@ def main() -> None:
             st.rerun()
 
         st.divider()
-        st.subheader("إعدادات Pipeline (من config.py)")
+        st.subheader("إعدادات المعالجة")
+        st.caption("Pipeline settings from ai/rag/config.py")
         st.write(f"**Window size:** `{cfg.window_size}` words | **Stride:** `{cfg.window_stride}` words")
         st.write(f"**Evidence top-N:** `{cfg.evidence_top_n}` | **Facts top-N:** `{cfg.facts_top_n}`")
 
@@ -148,9 +161,9 @@ def main() -> None:
     tab1, tab2, tab3, tab4 = st.tabs(
         [
             "🔍 بحث في قاعدة المعرفة",
-            "📋 الـ Checklist لكل فئة",
+            "📋 قائمة التحقق لكل فئة",
             "🎧 تجربة مكالمة",
-            "📊 نتائج تقييم الـ RAG",
+            "📊 نتائج تقييم الاسترجاع",
         ]
     )
 
@@ -169,19 +182,19 @@ def main() -> None:
             "نوع البند (اختياري)",
             ["global_step", "global_pitfall", "required_step", "fact", "pitfall", "override"],
         )
-        top_k = c3.slider("عدد النتائج (top-k)", min_value=1, max_value=15, value=5)
+        top_k = c3.slider("عدد النتائج", min_value=1, max_value=15, value=5)
 
         if query.strip():
             if index is None:
-                st.warning("الفهرس غير مبني أو قديم. اضغط Rebuild Index من الشريط الجانبي.")
+                st.warning("الفهرس غير مبني أو قديم. اضغط إعادة بناء الفهرس من الشريط الجانبي.")
             else:
                 before = _cache_count()
                 routed = index.search(query, kb_key=None, k=10)
                 routed_cat = next((h for h in routed if h.metadata["kb_key"] != "GLOBAL"), None)
                 if routed_cat:
                     st.info(
-                        f"**الفئة المُرجّحة (Top-1 Routing):** `{routed_cat.metadata['kb_key']}` "
-                        f"({routed_cat.metadata['name_ar']}) — score: `{routed_cat.score:.3f}`"
+                        f"**الفئة المُرجّحة:** <span dir='auto'>`{routed_cat.metadata['kb_key']}`</span> "
+                        f"({routed_cat.metadata['name_ar']}) — `{routed_cat.score:.3f}`",
                     )
                 hits = index.search(
                     query,
@@ -194,7 +207,7 @@ def main() -> None:
                 for h in hits:
                     sev = _severity_badge(h.metadata.get("severity"))
                     st.markdown(
-                        f"<div class='rtl-box'><b>[{h.score:.3f}] {h.chunk_id}</b> | "
+                        f"<div class='rtl-box' dir='auto'><b>[{h.score:.3f}] {h.chunk_id}</b> | "
                         f"{h.metadata['name_ar']} | {h.metadata['section_type']} | {sev}<br/>"
                         f"{h.text}<br/><small>{h.metadata.get('source_ref')}</small></div><hr/>",
                         unsafe_allow_html=True,
@@ -202,27 +215,28 @@ def main() -> None:
 
     # ---------------- TAB 2: CHECKLIST ----------------
     with tab2:
-        st.subheader("الـ Checklist المعتمد لكل فئة")
-        sel_key = st.selectbox("اختر الفئة (kb_key)", list_kb_keys(cfg.kb_path), key="tab2_key")
+        st.subheader("قائمة التحقق المعتمدة لكل فئة")
+        sel_key = st.selectbox("اختر الفئة", list_kb_keys(cfg.kb_path), key="tab2_key")
         bundle = get_sop_bundle(sel_key, cfg.kb_path)
         checklist = build_checklist(bundle)
 
-        group_titles = {
-            "global_step": "الخطوات العامة (Global Steps)",
-            "category_step": "خطوات الفئة (Category Steps)",
-            "fact": "الحقائق والسياسات (Facts)",
-            "forbidden": "المحظورات (Forbidden)",
-        }
-        for grp, title in group_titles.items():
+        group_titles = [
+            ("global_step", "الخطوات العامة", "Global Steps"),
+            ("category_step", "خطوات الفئة", "Category Steps"),
+            ("fact", "الحقائق والسياسات", "Facts"),
+            ("forbidden", "المحظورات والمخالفات", "Forbidden"),
+        ]
+        for grp, title_ar, title_en in group_titles:
             grp_items = [c for c in checklist if c.group == grp]
             if not grp_items:
                 continue
-            st.markdown(f"### {title}")
+            st.markdown(f"### {title_ar}")
+            st.caption(title_en)
             for item in grp_items:
                 sev = _severity_badge(item.severity)
                 if item.not_applicable_for_category:
                     st.markdown(
-                        f"<div class='rtl-box'>➖ <b>{item.item_id}</b> ({sev}) — "
+                        f"<div class='rtl-box' dir='auto'>➖ <b>{item.item_id}</b> ({sev}) — "
                         f"<i>{item.note_ar}</i>: {item.source_text_ar}</div>",
                         unsafe_allow_html=True,
                     )
@@ -239,16 +253,18 @@ def main() -> None:
                 for exc in item.exception_notes:
                     lines.append(f"&nbsp;&nbsp;ℹ️ {exc}")
                 st.markdown(
-                    "<div class='rtl-box'>" + "<br/>".join(lines) + "</div><hr/>",
+                    "<div class='rtl-box' dir='auto'>" + "<br/>".join(lines) + "</div><hr/>",
                     unsafe_allow_html=True,
                 )
 
-        with st.expander("النص الخام المُرسل لـ Agent 1 (render_checklist_for_prompt)"):
+        with st.expander("النص الخام المُرسل للنموذج المقيم"):
+            st.caption("render_checklist_for_prompt()")
             st.code(render_checklist_for_prompt(checklist, bundle=bundle), language="text")
 
     # ---------------- TAB 3: CALL DEMO ----------------
     with tab3:
-        st.subheader("تجربة تحليل مكالمة (AgentInput Pipeline)")
+        st.subheader("تجربة تحليل مكالمة")
+        st.caption("AgentInput Pipeline — Retrieval & Similarity Only")
         sample_files = sorted(cfg.samples_dir.glob("*.json"))
         sample_calls = [
             p
@@ -266,7 +282,7 @@ def main() -> None:
             if exp_path.exists():
                 expected_data = json.loads(exp_path.read_text(encoding="utf-8"))
         elif source_mode == "رفع ملف JSON":
-            uploaded = st.file_uploader("ارفع ملف JSON للمكالمة", type=["json"])
+            uploaded = st.file_uploader("ارفع ملف المكالمة", type=["json"])
             if uploaded is not None:
                 raw_call_input = json.loads(uploaded.read().decode("utf-8"))
 
@@ -278,23 +294,23 @@ def main() -> None:
             role_src_label = "from diarization" if call_obj.role_source == "from_diarization" else "bank-name rule"
             swap_disabled = call_obj.role_source == "from_diarization"
             c_role, c_swap = st.columns([3, 1])
-            c_role.info(f"**تحديد الأدوار ({role_src_label}):** {call_obj.role_rule}")
-            swap_roles = c_swap.checkbox("تبديل الأدوار (Swap)", disabled=swap_disabled)
+            c_role.info(f"**تحديد الأدوار** (`{role_src_label}`): {call_obj.role_rule}")
+            swap_roles = c_swap.checkbox("تبديل الأدوار", disabled=swap_disabled)
             if swap_roles and not swap_disabled:
                 call_obj = swap_call_roles(call_obj)
 
-            with st.expander("نص المكالمة (Transcript)", expanded=True):
+            with st.expander("نص المكالمة", expanded=True):
                 for t in call_obj.turns:
                     cls = "turn-emp" if t.role == "employee" else "turn-cust"
                     label = "🎧 الموظف" if t.role == "employee" else "👤 العميل"
                     st.markdown(
-                        f"<div class='{cls}'><b>{label}</b> ({t.speaker}) "
-                        f"[{t.start:.2f}s – {t.end:.2f}s]<br/>{t.text}</div>",
+                        f"<div class='{cls}' dir='auto'><b>{label}</b> ({t.speaker}) "
+                        f"[{t.start:.2f}s – {t.end:.2f}s]<br/>{html.escape(t.text)}</div>",
                         unsafe_allow_html=True,
                     )
 
             if index is None:
-                st.warning("الفهرس غير مبني أو قديم. اضغط Rebuild Index من الشريط الجانبي.")
+                st.warning("الفهرس غير مبني أو قديم. اضغط إعادة بناء الفهرس من الشريط الجانبي.")
             else:
                 before = _cache_count()
                 all_keys = list_kb_keys(cfg.kb_path)
@@ -329,7 +345,7 @@ def main() -> None:
 
                 cat_src_label = "from the ticket" if agent_input.category_source == "from_ticket" else "guessed"
                 st.caption(
-                    f"مصدر الفئة: `{cat_src_label}` | نصوص جديدة مُضمّنة: {after - before}"
+                    f"مصدر الفئة: {cat_src_label} | نصوص جديدة مُضمّنة في هذه المكالمة: {after - before}"
                 )
                 if agent_input.category_check:
                     if agent_input.category_check == "matches the ticket":
@@ -347,7 +363,8 @@ def main() -> None:
                 # Evaluation section (separate from AgentInput)
                 summary = None
                 if expected_data is not None:
-                    st.markdown("### تقييم الاسترجاع مقابل الملف المتوقع (Evaluation Only)")
+                    st.markdown("### تقييم الاسترجاع مقابل الملف المتوقع")
+                    st.caption("Evaluation Only — separate from AgentInput")
                     summary = compare_with_expected(
                         expected_data,
                         agent_input.checklist,
@@ -364,74 +381,123 @@ def main() -> None:
 
                 st.info(f"ℹ️ {EVIDENCE_DISCLAIMER}")
 
-                # Checklist + Evidence table from AgentInput
-                st.markdown("### مطابقة بنود الـ Checklist مع كلام الموظف")
+                # Checklist + Evidence cards (steps, forbidden, AND facts)
+                st.markdown("### مطابقة بنود قائمة التحقق مع كلام الموظف")
                 ev_by_id = {e.item_id: e for e in agent_input.evidence_candidates}
                 comp_by_id = {c.item_id: c for c in summary.comparisons} if summary else {}
 
-                table_rows = []
                 for item in agent_input.checklist:
-                    if item.group == "fact":
-                        continue
-                    ev = ev_by_id.get(item.item_id)
-                    matches_parts = [
-                        f"[{m.start:.2f}s | {m.score:.3f}] {m.matched_window}"
-                        for m in (ev.matches if ev else [])
-                    ]
-                    if ev and ev.sub_item_matches:
-                        for sm in ev.sub_item_matches:
-                            if sm.match:
-                                matches_parts.append(
-                                    f"({sm.sub_item_text}: [{sm.match.start:.2f}s | {sm.match.score:.3f}])"
-                                )
-                    row = {
-                        "ID": item.item_id,
-                        "الخطورة": item.severity or "",
-                        "السؤال": item.note_ar if item.not_applicable_for_category else item.question_ar,
-                        "الشرط": item.condition_ar or "",
-                        "أقرب جمل الموظف (ليست حكماً)": " | ".join(matches_parts),
-                    }
-                    if summary:
-                        comp = comp_by_id.get(item.item_id)
-                        row["مقارنة بالمتوقع (Eval)"] = (
-                            f"{comp.status_icon} {comp.reason or comp.expected_status}" if comp else "➖"
+                    sev = _severity_badge(item.severity)
+                    comp = comp_by_id.get(item.item_id)
+                    icon_prefix = f"{comp.status_icon} " if comp else ""
+                    q_text = (
+                        f"[{item.note_ar}] {item.source_text_ar}"
+                        if item.not_applicable_for_category
+                        else item.question_ar
+                    )
+                    header = f"{icon_prefix}{item.item_id} | {sev} | {q_text}"
+
+                    with st.expander(header, expanded=False):
+                        st.markdown(
+                            f"<div class='rtl-box' dir='auto'><b>السؤال:</b> {html.escape(q_text)}</div>",
+                            unsafe_allow_html=True,
                         )
-                    table_rows.append(row)
+                        if item.condition_ar:
+                            st.markdown(
+                                f"<div class='rtl-box' dir='auto'>📌 {html.escape(item.condition_ar)}</div>",
+                                unsafe_allow_html=True,
+                            )
+                        if item.override_note:
+                            st.markdown(
+                                f"<div class='rtl-box' dir='auto'>⚠️ <b>استثناء:</b> {html.escape(item.override_note)}</div>",
+                                unsafe_allow_html=True,
+                            )
+                        for exc in item.exception_notes:
+                            st.markdown(
+                                f"<div class='rtl-box' dir='auto'>ℹ️ {html.escape(exc)}</div>",
+                                unsafe_allow_html=True,
+                            )
+                        if comp and comp.reason:
+                            st.caption(f"Expected note: {comp.reason}")
+
+                        if item.not_applicable_for_category:
+                            continue
+
+                        if item.group == "fact":
+                            fact_turns = [
+                                (tf, m)
+                                for tf in agent_input.fact_matches
+                                for m in tf.matches
+                                if m.item_id == item.item_id
+                            ]
+                            if not fact_turns:
+                                st.caption("لم يظهر هذا البند ضمن أعلى الحقائق المطابقة لأدوار الموظف.")
+                            for tf, m in fact_turns:
+                                hl = _highlight_window(tf.text, m.matched_window)
+                                st.markdown(
+                                    f"<div class='turn-emp' dir='auto'><b>[{tf.start:.2f}s–{tf.end:.2f}s | score: {m.score:.3f}]</b><br/>{hl}</div>",
+                                    unsafe_allow_html=True,
+                                )
+                        else:
+                            ev = ev_by_id.get(item.item_id)
+                            if ev and ev.matches:
+                                st.markdown("**أقرب جمل الموظف (ليست حكماً):**")
+                                for m in ev.matches:
+                                    hl = _highlight_window(m.text, m.matched_window)
+                                    st.markdown(
+                                        f"<div class='turn-emp' dir='auto'><b>[{m.start:.2f}s–{m.end:.2f}s | score: {m.score:.3f}]</b><br/>{hl}</div>",
+                                        unsafe_allow_html=True,
+                                    )
+                            if ev and ev.sub_item_matches:
+                                st.markdown("**البنود الفرعية:**")
+                                for sm in ev.sub_item_matches:
+                                    if sm.match:
+                                        hl = _highlight_window(sm.match.text, sm.match.matched_window)
+                                        st.markdown(
+                                            f"<div class='rtl-box' dir='auto'>☐ <b>{html.escape(sm.sub_item_text)}</b> "
+                                            f"— [{sm.match.start:.2f}s–{sm.match.end:.2f}s | score: {sm.match.score:.3f}]<br/>{hl}</div>",
+                                            unsafe_allow_html=True,
+                                        )
 
                 if summary:
-                    for comp in summary.comparisons:
-                        if comp.is_cross_category:
-                            tf_hits = [
-                                f"[{tf.start:.2f}s | {m.score:.3f}] {m.matched_window}"
+                    cross_comps = [c for c in summary.comparisons if c.is_cross_category]
+                    if cross_comps:
+                        st.markdown("### حقائق من فئات أخرى")
+                        st.caption("Cross-category facts from evaluation")
+                        for comp in cross_comps:
+                            hits = [
+                                (tf, m)
                                 for tf in agent_input.fact_matches
                                 for m in tf.matches
                                 if m.item_id == comp.item_id
                             ]
-                            table_rows.append(
-                                {
-                                    "ID": f"{comp.item_id} (cross-category: {comp.cross_category_key})",
-                                    "الخطورة": "fact",
-                                    "السؤال": "حقيقة من فئة أخرى مذكورة في المكالمة",
-                                    "الشرط": "",
-                                    "أقرب جمل الموظف (ليست حكماً)": " | ".join(tf_hits),
-                                    "مقارنة بالمتوقع (Eval)": f"{comp.status_icon} {comp.reason or comp.expected_status}",
-                                }
+                            header = (
+                                f"{comp.status_icon} {comp.item_id} | "
+                                f"{comp.cross_category_key} | {comp.reason or comp.expected_status}"
                             )
+                            with st.expander(header, expanded=True):
+                                for tf, m in hits:
+                                    hl = _highlight_window(tf.text, m.matched_window)
+                                    st.markdown(
+                                        f"<div class='turn-emp' dir='auto'><b>[{tf.start:.2f}s–{tf.end:.2f}s | score: {m.score:.3f}]</b><br/>{hl}</div>",
+                                        unsafe_allow_html=True,
+                                    )
 
-                st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
-
-                st.markdown("### الحقائق التي ذكرها الموظف (بحث عبر كامل الـ KB)")
+                st.markdown("### الحقائق التي ذكرها الموظف عبر كامل قاعدة المعرفة")
                 for tf in agent_input.fact_matches:
-                    with st.expander(f"دور الموظف [{tf.start:.2f}s]: {tf.text[:80]}..."):
+                    with st.expander(f"[{tf.start:.2f}s–{tf.end:.2f}s] {tf.text}"):
                         for m in tf.matches:
-                            tag = f"🔀 Cross-category ({m.kb_key})" if m.cross_category else f"📌 {m.kb_key}"
-                            st.write(f"- **[{m.score:.3f}] {m.item_id}** ({tag}): {m.text}")
-                            st.caption(f"النافذة المطابقة: {m.matched_window}")
+                            tag = f"🔀 فئة أخرى ({m.kb_key})" if m.cross_category else f"📌 {m.kb_key}"
+                            st.markdown(
+                                f"<div class='rtl-box' dir='auto'><b>[{m.score:.3f}] {m.item_id}</b> ({tag}): {html.escape(m.text)}<br/>"
+                                f"<small>النافذة المطابقة: <mark class='win-hl'>{html.escape(m.matched_window)}</mark></small></div><hr/>",
+                                unsafe_allow_html=True,
+                            )
 
     # ---------------- TAB 4: EVAL RESULTS ----------------
     with tab4:
-        st.subheader("نتائج تقييم الـ RAG")
-        if st.button("إعادة تشغيل التقييم (Re-run evaluation)"):
+        st.subheader("نتائج تقييم الاسترجاع")
+        if st.button("إعادة تشغيل التقييم"):
             before = _cache_count()
             with st.spinner("جاري تشغيل التقييم..."):
                 run_eval_cli()
@@ -466,13 +532,16 @@ def main() -> None:
                             "Maj@5": round(ov["maj5"], 3),
                         }
                     )
-            st.markdown("### مقارنة صيغ التقطيع (Ablation A / B / C)")
-            st.dataframe(pd.DataFrame(abl_rows), use_container_width=True, hide_index=True)
+            st.markdown("### مقارنة صيغ التقطيع")
+            st.caption("Ablation A / B / C")
+            st.dataframe(pd.DataFrame(abl_rows), width="stretch", hide_index=True)
 
-            st.markdown("### الأداء حسب الفئة (Variant C — Test)")
+            st.markdown("### الأداء حسب الفئة")
+            st.caption("Variant C — Test")
             per_cat = res["ablation"]["C"]["test"]["per_category"]
             cat_rows = [
                 {
+                    "category_label": f"{cat_name_by_key.get(k, k)} ({k})",
                     "kb_key": k,
                     "n": v["n"],
                     "R@3": round(v["r3"], 3),
@@ -484,10 +553,38 @@ def main() -> None:
                 for k, v in per_cat.items()
             ]
             cat_df = pd.DataFrame(cat_rows)
-            st.dataframe(cat_df, use_container_width=True, hide_index=True)
-            st.bar_chart(cat_df.set_index("kb_key")["Route@1"])
+            st.dataframe(cat_df.drop(columns=["category_label"]), width="stretch", hide_index=True)
 
-            st.markdown("### أسوأ 10 إخفاقات (Variant C)")
+            st.vega_lite_chart(
+                cat_df,
+                {
+                    "mark": "bar",
+                    "height": 420,
+                    "encoding": {
+                        "y": {
+                            "field": "category_label",
+                            "type": "nominal",
+                            "sort": "-x",
+                            "title": None,
+                            "axis": {"labelLimit": 400},
+                        },
+                        "x": {
+                            "field": "Route@1",
+                            "type": "quantitative",
+                            "scale": {"domain": [0, 1]},
+                        },
+                        "tooltip": [
+                            {"field": "category_label", "type": "nominal"},
+                            {"field": "Route@1", "type": "quantitative"},
+                            {"field": "R@3", "type": "quantitative"},
+                        ],
+                    },
+                },
+                width="stretch",
+            )
+
+            st.markdown("### أسوأ 10 إخفاقات")
+            st.caption("Variant C")
             recs = res["ablation"]["C"]["test"]["records"] + res["ablation"]["C"]["dev"]["records"]
             fails = sorted(
                 [x for x in recs if x["r3"] < 1.0 or x["top1_ok"] < 1.0],
@@ -508,23 +605,39 @@ def main() -> None:
                         for f in fails
                     ]
                 ),
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 
         if index is not None:
-            st.markdown("### نتائج المكالمات الحقيقية (Real Sample Calls)")
+            st.markdown("### نتائج المكالمات الحقيقية")
+            st.caption("Real Sample Calls")
             real_agg = evaluate_sample_calls(
                 cfg.samples_dir, index, window=cfg.window_size, stride=cfg.window_stride
             )
             if real_agg["count"] > 0:
+                avg_pool = sum(r["avg_pool_size"] for r in real_agg["calls"]) / real_agg["count"]
                 st.write(
                     f"**عدد المكالمات:** {real_agg['count']} | "
                     f"**دقة تخمين الفئة:** {real_agg['avg_guess_correct']*100:.0f}% | "
-                    f"**متوسط Top-1:** {real_agg['avg_top1_rate']*100:.0f}% | "
-                    f"**متوسط Top-2:** {real_agg['avg_top2_rate']*100:.0f}%"
+                    f"**in pool:** {real_agg['avg_top2_rate']*100:.0f}% (avg pool {avg_pool:.1f} turns) | "
+                    f"**at top-1:** {real_agg['avg_top1_rate']*100:.0f}%"
                 )
-                st.dataframe(pd.DataFrame(real_agg["calls"]), use_container_width=True, hide_index=True)
+                formatted_calls = [
+                    {
+                        "call": r["call_name"],
+                        "expected_kb_key": r["expected_kb_key"],
+                        "guessed_kb_key": r["guessed_kb_key"],
+                        "guess_correct": "✅" if r["guess_correct"] else "❌",
+                        "evidence": (
+                            f"{r['found_in_top2']} of {r['total_with_evidence']} in pool "
+                            f"(avg pool {r['avg_pool_size']:.1f} turns), "
+                            f"{r['found_in_top1']} of {r['total_with_evidence']} at top-1"
+                        ),
+                    }
+                    for r in real_agg["calls"]
+                ]
+                st.dataframe(pd.DataFrame(formatted_calls), width="stretch", hide_index=True)
 
 
 if __name__ == "__main__":
