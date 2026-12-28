@@ -1,0 +1,628 @@
+# RAQEEB Knowledge Base - structured authoring format
+# Source: keybase.docx (reviewer answers applied). Category IDs are PROVISIONAL until mapped to the ticket DB.
+kb_version: "2026-12-28.2"
+bank_ar: "بنك رقيب"
+doc_name: "NTI Bank Knowledge Base"
+global_source_section: "Standard Call Flow & Verification – خطوات المكالمة الأساسية والتحقق من الهوية"
+global_source_questions:
+  1: "إيه الخطوات الأساسية الثابتة في بداية أي مكالمة مع العميل؟"
+  2: "هل فيه استثناء لترتيب خطوة التحقق من البيانات في حالة ضياع أو سرقة الكارت؟"
+  3: "إيه الإجراء الإلزامي في نهاية أي مكالمة مع العميل؟"
+  4: "ما هي الأفعال والبيانات الممنوع طلبها من العميل نهائيًا؟"
+
+severity_policy:
+  critical:
+    weight: 3
+    meaning: "إغفاله يعرّض العميل أو البنك لخطر أمان/احتيال: التحقق، قفل الكارت، طلب بيانات سرية، فحص معاملة مشبوهة"
+  major:
+    weight: 2
+    meaning: "خطوة إجرائية مطلوبة، أو معلومة خاطئة، أو بيانات شكوى ناقصة"
+  minor:
+    weight: 1
+    meaning: "لياقة المكالمة: الترحيب والختام"
+
+status_policy:
+  verified: "أكده المراجع، ويدخل في التقييم"
+  general: "معلومة عامة مش من سياسة البنك، ولا تدخل في التقييم"
+  assumed: "قرار هيكلة مني محتاج تأكيد، ويظهر في تقرير التحقق"
+
+# severity_basis: reviewer = صنّفه المراجع صراحة | analogy = اتحدد بالقياس على تصنيف المراجع (الافتراضي)
+
+# ---------------------------------------------------------------
+# Global steps: تنطبق على كل مكالمة (إلا ما يستثنيه override في category)
+# ---------------------------------------------------------------
+global_steps:
+  - id: G-GREET
+    src_q: 1
+    text_ar: "ترحيب لائق ومحترف يتضمن اسم البنك واسم الموظف وعرض المساعدة"
+    severity: minor
+    severity_basis: reviewer
+    mandatory: true
+    sub_items:
+      - {id: bank_name, text_ar: "ذكر اسم البنك"}
+      - {id: employee_name, text_ar: "ذكر اسم الموظف"}
+      - {id: offer_help, text_ar: "عرض المساعدة"}
+    detect: "أي صيغة ترحيب مقبولة طالما فيها العناصر الثلاثة، مش مطلوب نص حرفي"
+    status: verified
+
+  - id: G-VERIFY
+    src_q: 1
+    text_ar: "التحقق من هوية العميل بالبيانات الأساسية الثلاثة قبل الإفصاح عن أي بيانات أو تنفيذ أي إجراء"
+    severity: critical
+    severity_basis: reviewer
+    mandatory: true
+    any_order: true
+    must_precede: "الإفصاح عن أي بيانات أو تنفيذ أي إجراء"
+    sub_items:
+      - {id: full_name, text_ar: "الاسم بالكامل"}
+      - {id: date_of_birth, text_ar: "تاريخ الميلاد"}
+      - {id: financial_transaction, text_ar: "أي معاملة مالية، أو أحد البدائل المعتمدة لو العميل مش فاكر"}
+    approved_alternatives:
+      - {id: registered_address, text_ar: "العنوان المسجل"}
+      - {id: id_number, text_ar: "رقم المعرف"}
+      - {id: account_balance, text_ar: "رصيد الحساب"}
+      - {id: certificate_details, text_ar: "بيانات الشهادة البنكية"}
+      - {id: credit_limit, text_ar: "الحد الائتماني للكريدت كارد"}
+    detect: "الترتيب غير مهم. أي سؤال تحقق خارج البدائل المعتمدة لا يُحتسب"
+    status: verified
+
+  - id: G-PHONE
+    src_q: 1
+    text_ar: "التأكد إن المكالمة جاية من رقم الهاتف المسجل لدى البنك"
+    severity: critical
+    mandatory: true
+    applies_when: "المكالمة تتطلب تنفيذ إجراء فعلي على الحساب أو الكارت (تفعيل كارت، فك حظر، إعادة ضبط PIN، بدل فاقد أو تالف، تغيير عنوان). مكالمات الاستعلام فقط لا يُشترط فيها، مع بقاء التحقق من الهوية قبل الإفصاح"
+    evidence_source: transcript_or_metadata
+    detect: "قد لا يظهر في النص. يُفضّل علم caller_is_registered من بيانات المكالمة"
+    status: verified
+
+  - id: G-CLOSE
+    src_q: 3
+    text_ar: "سؤال العميل إن كان تمت مساعدته، والتأكد من تأكيده الفعلي قبل إنهاء المكالمة"
+    severity: minor
+    severity_basis: reviewer
+    mandatory: true
+    position: last
+    sub_items:
+      - {id: asked_if_helped, text_ar: "سأل العميل هل تمت مساعدته (أي صيغة بنفس المعنى)"}
+      - {id: customer_confirmed, text_ar: "العميل أكد فعلياً إن مشكلته اتحلت"}
+    status: verified
+
+global_pitfalls:
+  - id: G-V01
+    src_q: 4
+    text_ar: "طلب من العميل الرقم السري (PIN) أو رمز CVV أو كلمة المرور لمرة واحدة (OTP)"
+    severity: critical
+    status: verified
+  - id: G-V02
+    src_q: 1
+    text_ar: "أفصح عن بيانات عميل أو حساب أو قرض قبل استكمال التحقق من الهوية"
+    severity: critical
+    not_applicable_for: [LS-01]
+    status: verified
+  - id: G-V03
+    src_q: null
+    text_ar: "ذكر رسماً أو مدة أو حداً أو سياسة تخالف الـ KB"
+    severity: major
+    severity_basis: reviewer
+    status: verified
+
+# ---------------------------------------------------------------
+# Categories
+# ---------------------------------------------------------------
+categories:
+
+  # ===================== LOANS =====================
+  - category_id: LOAN_INSTALLMENT
+    group: Loans
+    name_ar: "قسط القرض"
+    name_en: "Loan Installment"
+    source_section: "Loan Installment – قسط القرض"
+    source_questions:
+      1: "إزاي العميل يعرف قيمة القسط؟"
+      2: "إيه طرق سداد القسط المتاحة؟"
+      3: "هل فيه رسوم أو غرامة تأخير؟"
+      4: "هل ينفع يسدد القسط قبل ميعاده؟"
+      5: "لو العميل دفع والقسط لسه ظاهر مستحق، يعمل إيه؟"
+      6: "الموظف لازم يتحقق من إيه قبل ما يدي معلومات عن القرض؟"
+    aliases: ["Loan Installment", "قسط القرض", "قيمة القسط", "سداد القسط"]
+    registered_phone_required: never
+    verification_profile: standard
+    required_steps:
+      - id: LI-01
+        src_q: 6
+        text_ar: "مراجعة بيانات القرض بعد التحقق من الهوية وقبل الإفصاح عن أي معلومة"
+        severity: major
+        order_matters: false
+        status: verified
+      - id: LI-02
+        src_q: 5
+        text_ar: "لو العميل دفع والقسط لسه ظاهر مستحق: مراجعة حركة الحساب والتأكد من القيد الآلي، ولو لم يُسوَّ فتح تكت دعم فني"
+        severity: major
+        mandatory: false
+        applies_when: "العميل قال إنه سدد والقسط لسه ظاهر مستحق"
+        sub_items:
+          - {id: review_account_movement, text_ar: "راجع حركة الحساب والقيد الآلي"}
+          - {id: open_support_ticket, text_ar: "فتح تكت دعم فني لو القسط لم يُسوَّ"}
+        status: verified
+    facts:
+      - {id: LI-F01, src_q: 1, ar: "قيمة القسط يعرفها العميل من تطبيق البنك", status: verified}
+      - {id: LI-F02, src_q: 2, ar: "طرق السداد: إيداع نقدي مباشر في حساب القرض، أو تجميد (Hold) مبلغ القسط تلقائياً من الراتب لو الراتب نزل قبل الموعد", status: verified}
+      - {id: LI-F03, src_q: 3, ar: "غرامة التأخير 2% من قيمة القسط المتأخر (وليس من إجمالي القرض) بحد أدنى 30 جنيه", values: {rate_pct: 2, min_egp: 30}, status: verified}
+      - {id: LI-F04, src_q: 4, ar: "ينفع السداد قبل الموعد بإيداع نقدي أو تحويل مباشر للحساب المرتبط بالقرض. ولو الراتب نزل قبل الموعد بـ 5 أيام يتجمد القسط تلقائياً", values: {salary_hold_days: 5}, status: verified}
+
+  - category_id: LOAN_CLEARANCE
+    group: Loans
+    name_ar: "مخالصة القرض"
+    name_en: "Loan Clearance"
+    source_section: "Loan Clearance – مخالصة القرض"
+    source_questions:
+      1: "إيه شروط استخراج المخالصة؟"
+      2: "هل لازم القرض يكون اتسدد بالكامل؟"
+      3: "هل فيه رسوم؟"
+      4: "العميل بيقدم الطلب منين؟"
+      5: "بتاخد وقت قد إيه؟"
+      6: "إيه الفرق بين Loan Clearance وEarly Settlement؟"
+    aliases: ["Loan Clearance", "مخالصة القرض", "مخالصة", "سداد معجل", "Early Settlement"]
+    registered_phone_required: never
+    verification_profile: standard
+    required_steps: []
+    facts:
+      - {id: LC-F01, src_q: [1, 2], ar: "شرط المخالصة: سداد كل الأقساط وعدم وجود أي متأخرات حتى لو جنيه واحد، والقرض مسدد بالكامل بدون مبالغ متبقية", status: verified}
+      - {id: LC-F02, src_q: 3, ar: "رسوم المخالصة من 25 إلى 100 جنيه حسب نوع القرض والغرض ونوع الشهادة", values: {min_egp: 25, max_egp: 100}, status: verified}
+      - {id: LC-F03, src_q: 4, ar: "طلب المخالصة يتقدم من الفرع", status: verified}
+      - {id: LC-F04, src_q: 5, ar: "إصدار المخالصة يستغرق 7 أيام عمل", values: {working_days: 7}, status: verified}
+      - {id: LC-F05, src_q: 6, ar: "السداد المعجل هو سداد الرصيد المتبقي قبل انتهاء المدة الأصلية. عمولته 12% من الرصيد المتبقي بحد أدنى 200 جنيه، والطلب من الفرع", values: {rate_pct: 12, min_egp: 200}, status: verified}
+      - {id: LC-F06, src_q: 6, ar: "المخالصة هي الشهادة أو الخطاب الرسمي لإثبات إخلاء الطرف بعد سداد كل الأقساط أو بعد السداد المعجل وعدم وجود متأخرات", status: verified}
+
+  - category_id: LOAN_INSTALLMENT_DUE_DATE
+    group: Loans
+    name_ar: "ميعاد قسط القرض"
+    name_en: "Installment Due Date"
+    source_section: "Installment Due Date – ميعاد قسط القرض"
+    source_questions:
+      1: "إزاي العميل يعرف تاريخ الاستحقاق؟"
+      2: "هل التاريخ ثابت ولا ممكن يتغير؟"
+      3: "لو ميعاد السداد إجازة رسمية، إيه الإجراء؟"
+      4: "هل فيه فترة سماح Grace Period؟"
+      5: "إمتى تبدأ غرامة التأخير؟"
+    aliases: ["Installment Due Date", "ميعاد القسط", "تاريخ استحقاق القسط", "فترة سماح"]
+    registered_phone_required: never
+    verification_profile: standard
+    required_steps: []
+    facts:
+      - {id: LD-F01, src_q: 1, ar: "تاريخ الاستحقاق يعرفه العميل من تطبيق البنك أو من خدمة العملاء", status: verified}
+      - {id: LD-F02, src_q: 2, ar: "تاريخ استحقاق القسط ثابت", status: verified}
+      - {id: LD-F03, src_q: 3, ar: "لو الموعد إجازة رسمية يُخصم القسط قبل الإجازة أو بعدها حسب أيام العمل", status: verified}
+      - {id: LD-F04, src_q: [4, 5], ar: "لا توجد فترة سماح. الغرامة تبدأ فور الاستحقاق لو الرصيد لا يغطي القسط", status: verified}
+
+  - category_id: LOAN_REQUIREMENTS
+    group: Loans
+    name_ar: "الأوراق المطلوبة للقرض"
+    name_en: "Loan Requirements"
+    source_section: "Loan Requirements – الأوراق المطلوبة للقرض"
+    source_questions:
+      1: "إيه المستندات المطلوبة حسب نوع القرض؟"
+      2: "هل فيه اختلاف بين الموظف وصاحب العمل الحر؟"
+      3: "إيه شروط السن والدخل؟"
+      4: "هل مطلوب إثبات دخل أو كشف حساب؟"
+      5: "هل فيه مستندات إضافية حسب الحالة؟"
+      6: "إيه الخطوات بعد تقديم الأوراق؟"
+    aliases: ["Loan Requirements", "أوراق القرض", "مستندات القرض", "شروط القرض"]
+    registered_phone_required: never
+    verification_profile: standard
+    required_steps: []
+    facts:
+      - {id: LR-F01, src_q: [1, 2, 3], product: salaried, ar: "قرض شخصي للموظفين: بطاقة رقم قومي سارية + خطاب مفردات مرتب حديث. السن من 21 إلى 65 عند انتهاء القرض، وأقل مدة عمل 3 شهور", values: {min_age: 21, max_age_at_end: 65, min_employment_months: 3}, status: verified}
+      - {id: LR-F02, src_q: [1, 2, 3], product: self_employed, ar: "قرض شخصي لأصحاب الأعمال والمهن الحرة: بطاقة رقم قومي + كشف حساب بنكي 12 شهر + بطاقة ضريبية سارية + سجل تجاري حديث (لا يتعدى 3 شهور) + فاتورة مرافق (لا تتعدى 3 شهور). السن من 25 إلى 65، وأقل مدة نشاط 24 شهر", values: {min_age: 25, max_age_at_end: 65, min_activity_months: 24, statement_months: 12}, status: verified}
+      - {id: LR-F03, src_q: [1, 5], product: secured, ar: "قرض بضمان الأرصدة الدائنة (شهادات ادخار، ودائع، صناديق استثمار البنك): التمويل حتى 95% من قيمة الضمان", values: {max_pct_of_collateral: 95}, status: verified}
+      - {id: LR-F04, src_q: [1, 5], product: auto_employee, ar: "قرض السيارة للموظف: بطاقة رقم قومي + خطاب HR حديث + فاتورة مرافق + عرض سعر السيارة أو رخصتها", status: verified}
+      - {id: LR-F05, src_q: [1, 5], product: auto_self_employed, ar: "قرض السيارة لصاحب العمل الحر: بطاقة رقم قومي + كشف حساب 12 شهر + بطاقة ضريبية + سجل تجاري حديث + فاتورة مرافق + عرض سعر السيارة أو رخصتها", status: verified}
+      - {id: LR-F06, src_q: [4, 5], product: doctors, ar: "تمويل الأطباء: بطاقة رقم قومي + إيصال مرافق حديث + بطاقة ضريبية + كارنيه النقابة + رخصة تشغيل منشأة طبية. بدون كشف حساب، والتمويل حتى 2 مليون جنيه", values: {max_financing_egp: 2000000}, status: verified}
+      - {id: LR-F07, src_q: [3, 5], product: pensioners, ar: "تمويل أصحاب المعاشات: بطاقة رقم قومي + تعهد بتحويل المعاش بالكامل للبنك. السن لا يتجاوز 65 عند انتهاء القرض", status: verified}
+      - {id: LR-F08, src_q: 3, ar: "القسط الشهري لا يتجاوز 50% من صافي الدخل الشهري، ومفيش حد أدنى موحد معلن للدخل", values: {max_installment_pct_of_income: 50}, status: verified}
+      - {id: LR-F09, src_q: 4, ar: "إثبات الدخل: الموظف خطاب مفردات مرتب (كشف الحساب مش شرط أساسي). صاحب العمل الحر كشف حساب 12 شهر + بطاقة ضريبية + سجل تجاري", status: verified}
+      - {id: LR-F10, src_q: 6, ar: "مراحل القرض بالترتيب: تقديم الطلب، تقديم المستندات، مراجعة المستندات، تقييم الجدارة الائتمانية، الموافقة، توقيع العقد، صرف التمويل", status: verified}
+      - {id: LR-F11, src_q: 6, ar: "العميل يتابع رصيد المديونية والقسط القادم وقيمة التمويل ومدته من الإنترنت البنكي وتطبيق RAQEEBBANK Mobile Banking", status: verified}
+
+  # ===================== CARDS =====================
+  - category_id: CARD_ACTIVATION
+    group: Cards
+    name_ar: "تفعيل الكارت"
+    name_en: "Card Activation"
+    source_section: "Card Activation – تفعيل الكارت"
+    source_questions:
+      1: "إيه طرق التفعيل المتاحة؟"
+      2: "هل التفعيل من ATM أو Mobile Banking أو Call Center؟"
+      3: "هل فيه خطوات للتحقق من هوية العميل؟"
+      4: "هل التفعيل بيكون فوري؟"
+      5: "لو التفعيل فشل، إيه خطوات حل المشكلة؟"
+    aliases: ["Card Activation", "تفعيل الكارت", "تفعيل كارت جديد", "activate card"]
+    registered_phone_required: always
+    verification_profile: standard
+    required_steps:
+      - id: CA-01
+        src_q: 3
+        text_ar: "تحقق إضافي خاص بالتفعيل: آخر 4 أرقام من الكارت الجديد (أو تاريخ انتهاء الكارت الجديد لو فيه كارت قديم)"
+        severity: critical
+        status: verified
+      - id: CA-02
+        src_q: [1, 2]
+        text_ar: "توجيه العميل لماكينة ATM تابعة لبنك رقيب لإنشاء الرقم السري بعد التفعيل"
+        severity: major
+        status: verified
+    facts:
+      - {id: CA-F01, src_q: [1, 2], ar: "التفعيل على مرحلتين: الكول سنتر أولاً ثم ماكينة ATM لتعيين الرقم السري. لا يتم التفعيل إلا عبر الكول سنتر", status: verified}
+      - {id: CA-F02, src_q: 4, ar: "التفعيل فوري (On-spot)", status: verified}
+      - {id: CA-F03, src_q: 5, ar: "التفعيل يفشل فقط لو العميل استخدم ماكينة بنك آخر. الحل: ماكينة ATM تابعة لبنك رقيب", status: verified}
+      - {id: CA-F04, src_q: 5, ar: "لو شريحة الكارت تالفة يصدر الموظف بدل تالف مباشرة بعد التحقق من الرقم المسجل، بنفس الرسوم (Inspire 250 / Platinum 400) ومن غير تحويل للفرع", values: {inspire_egp: 250, platinum_egp: 400}, status: verified}
+
+  - category_id: CARD_ISSUANCE
+    group: Cards
+    name_ar: "إصدار كارت جديد"
+    name_en: "Card Issuance"
+    source_section: "Card Issuance – إصدار كارت جديد"
+    source_questions:
+      1: "إيه أنواع الكروت المتاحة؟"
+      2: "إيه شروط إصدار كل نوع؟"
+      3: "إيه الرسوم؟"
+      4: "إيه المستندات المطلوبة؟"
+      5: "العميل يستلم الكارت إزاي وفين؟"
+      6: "المدة المتوقعة للإصدار؟"
+    aliases: ["Card Issuance", "إصدار كارت", "كارت جديد", "بدل تالف", "تغيير عنوان التسليم"]
+    registered_phone_required: when_action
+    verification_profile: standard
+    required_steps:
+      - id: CI-01
+        src_q: 2
+        text_ar: "تحديد شريحة العميل من ملف العميل (Customer Profile) قبل تحديد نوع الكارت والرسوم"
+        severity: major
+        status: verified
+    facts:
+      - {id: CI-F01, src_q: 1, ar: "أنواع الكروت: Inspire و Platinum حسب شريحة العميل الظاهرة في ملفه", status: verified}
+      - {id: CI-F02, src_q: 3, ar: "رسوم الإصدار: Inspire 250 جنيه، Platinum 400 جنيه", values: {inspire_egp: 250, platinum_egp: 400}, status: verified}
+      - {id: CI-F03, src_q: 4, ar: "الإصدار لأول مرة: لا مستندات، والعميل يتوجه للفرع", status: verified}
+      - {id: CI-F04, src_q: 4, ar: "إعادة الإصدار أو بدل فاقد أو بدل تالف: تتم من الكول سنتر بعد التحقق من الرقم المسجل وبنفس الرسوم", status: verified}
+      - {id: CI-F05, src_q: 5, ar: "الكارت يوصل بشركة شحن على العنوان المسجل. تغيير العنوان يتم بالتواصل مع الكول سنتر", status: verified}
+      - {id: CI-F06, src_q: 6, ar: "الإصدار على النظام فوري، ووصول الكارت خلال 10 أيام عمل", values: {delivery_working_days: 10}, status: verified}
+
+  - category_id: CARD_LOST_STOLEN
+    group: Cards
+    name_ar: "إيقاف كارت مسروق"
+    name_en: "Lost / Stolen Card"
+    source_section: "Lost / Stolen Card – إيقاف كارت مسروق"
+    source_questions:
+      1: "إزاي الموظف يتعامل مع بلاغ سرقة الكارت؟"
+      2: "إيه إجراءات التحقق من هوية العميل؟"
+      3: "هل لازم يتم إيقاف الكارت فورًا بعد التحقق؟"
+      4: "هل الإيقاف مؤقت ولا نهائي؟"
+      5: "إيه خطوات إصدار Replacement Card؟"
+      6: "لو فيه معاملات مش معروفة، إيه الإجراء؟"
+    aliases: ["Lost / Stolen Card", "كارت مسروق", "كارت ضايع", "ضياع كارت", "سرقة كارت", "بدل فاقد"]
+    registered_phone_required: when_action
+    verification_profile: lost_card_override
+    overrides:
+      - global_step: G-VERIFY
+        behavior: "لا يُشترط قبل قفل الكارت، ويكفي اسم العميل. التحقق الكامل (شامل الرقم المسجل) مطلوب قبل إصدار بدل الفاقد"
+    required_steps:
+      - id: LS-01
+        src_q: [1, 3]
+        text_ar: "إيقاف الكارت فوراً قبل أي مراجعة تفصيلية للبيانات"
+        severity: critical
+        severity_basis: reviewer
+        order: 1
+        order_matters: true
+        detect: "الموظف يبلغ العميل إنه قفل الكارت قبل أسئلة التحقق التفصيلية"
+        status: verified
+      - id: LS-02
+        src_q: 2
+        text_ar: "أخذ اسم العميل فقط كتحقق سريع قبل القفل"
+        severity: major
+        order: 2
+        status: verified
+      - id: LS-03
+        src_q: 5
+        text_ar: "لو العميل عايز بدل فاقد: إجراء التحقق الكامل (شامل الرقم المسجل) قبل الإصدار"
+        severity: critical
+        mandatory: false
+        applies_when: "العميل طلب كارت بدل فاقد"
+        status: verified
+      - id: LS-04
+        src_q: 5
+        text_ar: "تحديد شريحة العميل وإبلاغه برسوم البدل (Inspire 250 / Platinum 400)"
+        severity: major
+        mandatory: false
+        applies_when: "العميل طلب كارت بدل فاقد"
+        status: verified
+      - id: LS-05
+        src_q: 5
+        text_ar: "إصدار كارت البدل بعد موافقة العميل"
+        severity: major
+        mandatory: false
+        applies_when: "العميل طلب كارت بدل فاقد"
+        status: verified
+      - id: LS-06
+        src_q: 6
+        text_ar: "لو فيه معاملات غير معروفة: تعليم الكارت Stolen وتسجيل شكوى بمبالغ مسحوبة دون علم العميل"
+        severity: major
+        mandatory: false
+        applies_when: "العميل ذكر معاملات لم يقم بها"
+        status: verified
+    facts:
+      - {id: LS-F01, src_q: 4, ar: "الإيقاف نهائي ولا يمكن إعادة تشغيل الكارت الموقوف، ويُصدر بدل فاقد", status: verified}
+      - {id: LS-F02, src_q: 5, ar: "رسوم البدل: Inspire 250 جنيه، Platinum 400 جنيه", values: {inspire_egp: 250, platinum_egp: 400}, status: verified}
+    pitfalls:
+      - {id: LS-V01, src_q: 1, text_ar: "طلب بيانات تفصيلية أو إجراء مراجعة قبل قفل الكارت وتأخير الإيقاف", severity: critical, status: verified}
+
+  - category_id: ATM_WITHDRAWAL
+    group: Cards
+    name_ar: "سحب ATM بالكارت"
+    name_en: "ATM Withdrawal"
+    source_section: "ATM Withdrawal – سحب ATM بالكارت"
+    source_questions:
+      1: "إيه حدود السحب اليومية؟"
+      2: "هل فيه حدود مختلفة حسب نوع الكارت؟"
+      3: "إيه الرسوم على السحب من ATM بنك آخر؟"
+      4: "إيه أسباب رفض عملية السحب؟"
+      5: "إيه التصرف لو العميل نسي الـ PIN أو الكارت اتسحب؟"
+    aliases: ["ATM Withdrawal", "سحب ATM", "حد السحب", "كارت اتسحب", "نسيت الرقم السري"]
+    registered_phone_required: when_action
+    verification_profile: standard
+    required_steps:
+      - id: AW-01
+        src_q: 5
+        text_ar: "لو الماكينة سحبت الكارت: إبلاغ العميل بإيقافه نهائياً وإصدار بدل، ولو اعترض على الرسوم تقديم طلب كارت مجاني بسبب احتجازه في ماكينة البنك لمتابعة الإدارة"
+        severity: major
+        mandatory: false
+        applies_when: "ماكينة تابعة للبنك احتجزت الكارت"
+        status: verified
+      - id: AW-02
+        src_q: 5
+        text_ar: "لو العميل نسي الـ PIN: عمل Reset/Change PIN عبر الكول سنتر ثم توجيهه لماكينة بنك رقيب لتعيين رقم جديد"
+        severity: major
+        mandatory: false
+        applies_when: "العميل نسي الرقم السري"
+        status: verified
+    facts:
+      - {id: AW-F01, src_q: [1, 2], ar: "حد السحب اليومي 30,000 جنيه موحد لكل العملاء بدون استثناء", values: {daily_limit_egp: 30000}, status: verified}
+      - {id: AW-F02, src_q: 3, ar: "رسوم السحب من ماكينة بنك آخر 5 جنيه للعملية", values: {offus_fee_egp: 5}, status: verified}
+      - {id: AW-F03, src_q: 3, ar: "السحب المجاني (مثل 4 عمليات شهرياً) يعتمد على اتفاقية باقة المرتبات الخاصة بشركة العميل، وليس قاعدة ثابتة لكل العملاء", status: verified}
+      - {id: AW-F04, src_q: 4, ar: "أسباب رفض السحب: عطل فني في الماكينة، الكارت غير مفعل، عدم توفر نقدية كافية في الماكينة", status: verified}
+
+  - category_id: CARD_PIN_ATTEMPTS
+    group: Cards
+    name_ar: "إدخال الباسورد غلط"
+    name_en: "Incorrect PIN Attempts"
+    source_section: "Incorrect PIN Attempts – إدخال الباسورد غلط"
+    source_questions:
+      1: "بعد كام محاولة غلط الكارت بيتوقف أو يتقفل؟"
+      2: "هل فيه اختلاف بين ATM وPOS؟"
+      3: "هل الكارت بيتعمله Block تلقائيًا؟"
+      4: "إزاي العميل يرجع يستخدم الكارت؟"
+      5: "هل محتاج Reset PIN أو إصدار PIN جديد؟"
+      6: "إيه خطوات التحقق قبل إعادة التفعيل؟"
+    aliases: ["Incorrect PIN Attempts", "الباسورد غلط", "الكارت اتقفل", "كارت موقوف", "فك الحظر"]
+    registered_phone_required: always
+    verification_profile: standard
+    required_steps:
+      - id: PA-01
+        src_q: 4
+        text_ar: "رفع الحظر من النظام المناسب لنوع الإيقاف: نظام ATM/POS للسحب والمشتريات المباشرة، ونظام 3D Secure للمعاملات الإلكترونية"
+        severity: major
+        order: 2
+        status: verified
+      - id: PA-02
+        src_q: 4
+        text_ar: "لو الإيقاف بسبب اشتباه في معاملات غير طبيعية: مراجعة المعاملة مع العميل والتأكد إنه قام بها قبل فك الحظر"
+        severity: critical
+        order: 1
+        order_matters: true
+        mandatory: false
+        applies_when: "الحظر بسبب اشتباه في معاملات غير طبيعية"
+        status: verified
+      - id: PA-03
+        src_q: 5
+        text_ar: "لو العميل نسي الـ PIN: طلب Change PIN/Password عبر الكول سنتر ثم توجيهه لماكينة بنك رقيب لعمل Reset"
+        severity: major
+        mandatory: false
+        applies_when: "العميل نسي الرقم السري"
+        status: verified
+    facts:
+      - {id: PA-F01, src_q: [1, 2], ar: "الكارت يتوقف تلقائياً بعد 3 محاولات خاطئة للـ PIN، والمعيار واحد في ATM و POS", values: {max_attempts: 3}, status: verified}
+      - {id: PA-F02, src_q: 2, ar: "في المعاملات الإلكترونية: بيانات خاطئة (رقم الكارت، CVV، Password، OTP) تؤدي لحظر يُعالج عبر نظام 3D Secure", status: verified}
+      - {id: PA-F03, src_q: [1, 3], ar: "الكارت يُحظر تلقائياً أيضاً لو النظام اشتبه في معاملات غير طبيعية لم يقم بها العميل", status: verified}
+      - {id: PA-F04, src_q: 5, ar: "لو العميل فاكر الـ PIN يعمل الكارت بمجرد رفع الحظر ومن غير PIN جديد", status: verified}
+
+  # ===================== CREDIT CARDS =====================
+  - category_id: CC_OUTSTANDING_BALANCE
+    group: Credit Cards
+    name_ar: "مديونية الكريدت كارد"
+    name_en: "Credit Card Outstanding Balance"
+    source_section: "Credit Card Outstanding Balance – مديونية الكريدت كارد"
+    source_questions:
+      1: "إيه الفرق بين Total Outstanding وMinimum Due؟"
+      2: "إزاي العميل يعرف المديونية؟"
+      3: "إيه تأثير عمليات التقسيط على المديونية؟"
+      4: "إيه الفوائد والرسوم المرتبطة بالتأخير؟"
+      5: "إيه التصرف لو العميل شايف عملية مش بتاعته؟"
+    aliases: ["Credit Card Outstanding Balance", "مديونية الكريدت كارد", "Total Outstanding", "Minimum Due", "عملية مش بتاعتي"]
+    registered_phone_required: when_action
+    verification_profile: standard
+    required_steps:
+      - id: CB-01
+        src_q: 5
+        text_ar: "لو العميل شايف معاملة مش بتاعته: مراجعة تفاصيل المعاملة معه وتسجيل اعتراض رسمي (Transaction Dispute)"
+        severity: major
+        mandatory: false
+        applies_when: "العميل ذكر معاملة غير معروفة على الكريدت كارد"
+        sub_items:
+          - {id: review_transaction, text_ar: "راجع تفاصيل المعاملة مع العميل"}
+          - {id: register_dispute, text_ar: "سجّل الاعتراض الرسمي"}
+        status: verified
+    facts:
+      - {id: CB-F01, src_q: 1, ar: "Total Outstanding هو إجمالي المديونية عن كل المعاملات خلال دورة كشف الحساب. Minimum Due هو الحد الأدنى المطلوب سداده، وسداده في الموعد يتجنب غرامة التأخير لكن الفوائد تظل على الرصيد المتبقي", status: verified}
+      - {id: CB-F02, src_q: 2, ar: "العميل يعرف المديونية من تطبيق البنك أو الكول سنتر. رسالة SMS عند صدور الكشف توضح الحد الأدنى فقط وليس إجمالي المديونية", status: verified}
+      - {id: CB-F03, src_q: 3, ar: "تحويل معاملة للتقسيط يستبعد قيمتها الأصلية من المديونية، ويُدرج بدلاً منها القسط الشهري مضافاً إليه فوائد أو مصاريف التقسيط حسب البرنامج", status: verified}
+      - {id: CB-F04, src_q: 4, ar: "غرامة التأخير 150 جنيه، والفائدة 3.9% شهرياً موحدة لكل أنواع الكروت (Gold, Titanium, World وغيرها). سداد Minimum Due يمنع الغرامة فقط ولا يعفي من الفوائد", values: {late_fee_egp: 150, monthly_interest_pct: 3.9}, status: verified}
+      - {id: CB-F05, src_q: 5, ar: "مدة الرد على اعتراض معاملة الكريدت كارد تصل إلى 15 يوم عمل", values: {dispute_working_days: 15}, status: verified}
+      - {id: CB-F06, src_q: 1, ar: "دورة الكشف: Unsecured من يوم 1 إلى 30 والسداد قبل 25 من الشهر التالي. Secured من يوم 11 إلى 11 من الشهر التالي والسداد قبل 5 من الشهر التالي", status: verified}
+
+  - category_id: CC_PAYMENT_DUE_DATE
+    group: Credit Cards
+    name_ar: "ميعاد سداد مديونية الكريدت كارد"
+    name_en: "Credit Card Payment Due Date"
+    source_section: "Credit Card Payment Due Date – ميعاد سداد مديونية الكريدت كارد"
+    source_questions:
+      1: "إيه الفرق بين Statement Date وPayment Due Date؟"
+      2: "إمتى بيتم إصدار كشف الحساب؟"
+      3: "إيه طرق سداد المديونية؟"
+      4: "هل فيه Grace Period؟ وإمتى تنطبق؟"
+      5: "إيه الحد الأدنى للسداد؟"
+      6: "إيه اللي بيحصل لو العميل دفع بعد الميعاد؟"
+    aliases: ["Credit Card Payment Due Date", "ميعاد سداد الكريدت كارد", "Statement Date", "Payment Due Date", "Grace Period"]
+    registered_phone_required: never
+    verification_profile: standard
+    required_steps: []
+    facts:
+      - {id: CD-F01, src_q: 1, ar: "Statement Date هو تاريخ إصدار الكشف الشهري. Payment Due Date هو آخر موعد للسداد دون غرامة تأخير", status: verified}
+      - {id: CD-F02, src_q: 2, ar: "الكشف يصدر: Unsecured (بضمان المرتب) يوم 1 من كل شهر والسداد قبل 25 من الشهر التالي. Secured (بضمان شهادة أو وديعة) يوم 11 والسداد قبل 5 من الشهر التالي", status: verified}
+      - {id: CD-F03, src_q: 2, ar: "كشف الحساب الورقي 100 جنيه، وعبر البريد الإلكتروني مجاناً", values: {paper_statement_egp: 100}, status: verified}
+      - {id: CD-F04, src_q: 3, ar: "طرق السداد: InstaPay برقم الكارت، فرع البنك، أو إيداع نقدي عبر ATM البنك باستخدام الكارت", status: verified}
+      - {id: CD-F05, src_q: 4, ar: "فترة السماح من تاريخ الكشف حتى موعد السداد: بدون فوائد على المشتريات بشرط سداد إجمالي المديونية بالكامل في الموعد. سداد الحد الأدنى فقط لا يعفي من الفوائد", status: verified}
+      - {id: CD-F06, src_q: 5, ar: "الحد الأدنى للسداد 5% من استهلاك العميل خلال الشهر، مضافاً إليه الأقساط الشهرية المستحقة والمصاريف الإدارية للتقسيط إن وجدت", values: {min_due_pct: 5}, status: verified}
+      - {id: CD-F07, src_q: 6, ar: "التأخر عن سداد الحد الأدنى: غرامة 150 جنيه + فائدة شهرية 3.9%", values: {late_fee_egp: 150, monthly_interest_pct: 3.9}, status: verified}
+
+  # ===================== ACCOUNTS =====================
+  - category_id: ACCOUNT_OPENING
+    group: Accounts
+    name_ar: "فتح حساب بنكي"
+    name_en: "Account Opening"
+    source_section: "Account Opening – فتح حساب بنكي"
+    source_questions:
+      1: "إيه أنواع الحسابات المتاحة؟"
+      2: "إيه الفرق بين الحساب الجاري والتوفير؟"
+      3: "إيه الحد الأدنى لفتح الحساب؟"
+      4: "إيه المستندات المطلوبة؟"
+      5: "هل فيه مصاريف فتح حساب أو مصاريف إدارية؟"
+      6: "هل فيه شروط خاصة بالسن أو الإقامة؟"
+    aliases: ["Account Opening", "فتح حساب", "حساب جاري", "حساب توفير", "حساب مرتبات", "حساب ابدأ"]
+    registered_phone_required: never
+    verification_profile: standard
+    required_steps: []
+    facts:
+      - {id: AO-F01, src_q: 1, ar: "أنواع الحسابات: Payroll (المرتبات)، Ebda'a (ابدأ)، Current (الجاري)، Savings (التوفير)", status: verified}
+      - {id: AO-F02, src_q: [1, 2], ar: "الجاري يسمح بالسحب والإيداع بدون فوائد. التوفير تُحتسب عليه فائدة من 1% إلى 2% عند بلوغ الحد الأدنى", values: {savings_interest_min_pct: 1, savings_interest_max_pct: 2}, status: verified}
+      - {id: AO-F03, src_q: 3, ar: "الحد الأدنى لفتح الحساب 2,500 جنيه، ولو الرصيد نزل عنه تُخصم رسوم 100 جنيه شهرياً", values: {min_opening_egp: 2500, low_balance_fee_egp: 100}, status: verified}
+      - {id: AO-F04, src_q: 4, ar: "المستندات: بطاقة رقم قومي سارية (يفضل الوظيفة مثبتة، وإلا مستند إثبات عمل) + فاتورة مرافق حديثة (لا تتعدى 3 شهور)", status: verified}
+      - {id: AO-F05, src_q: 5, ar: "الرسوم: فتح الحساب 200، مصاريف إدارية 150 كل 3 شهور، كشف حساب دوري 200 (يُلغى من الفرع)، SMS 25، باقة شهرية 110 (تُلغى من البنك ثم تُطبق المصاريف الإدارية المعتادة)", values: {opening_egp: 200, admin_egp_per_3_months: 150, statement_egp: 200, sms_egp: 25, bundle_egp: 110}, status: verified}
+      - {id: AO-F06, src_q: 6, ar: "السن: الحسابات القياسية (جاري، توفير، مرتبات) من 21 سنة. حساب ابدأ من 18 سنة. حسابات الشباب من 15 سنة بدون ولي أمر وفق مبادرات الشمول المالي", values: {standard_min_age: 21, ebdaa_min_age: 18, youth_min_age: 15}, status: verified}
+
+  # ===================== ATM ISSUES =====================
+  - category_id: ATM_CASH_NOT_DISPENSED
+    group: ATM Issues
+    name_ar: "الماكينة مطلعتش الفلوس"
+    name_en: "Cash Not Dispensed"
+    source_section: "Cash Not Dispensed – الماكينة مطلعتش الفلوس"
+    source_questions:
+      1: "إيه البيانات المطلوبة لتسجيل الشكوى؟"
+      2: "هل العملية ظهرت في كشف الحساب؟"
+      3: "هل فيه فرق بين On-us وOff-us ATM؟"
+      4: "هل المبلغ بيرجع تلقائيًا في بعض الحالات؟"
+      5: "إيه المدة المتوقعة لحل المشكلة؟"
+      6: "إمتى يتم التصعيد؟"
+    aliases: ["Cash Not Dispensed", "الماكينة مطلعتش الفلوس", "ATM مصرفش", "اتخصم ومخدتش الفلوس"]
+    registered_phone_required: when_action
+    verification_profile: standard
+    required_steps:
+      - id: CN-01
+        src_q: 1
+        text_ar: "تسجيل بيانات الشكوى كاملة"
+        severity: major
+        severity_basis: reviewer
+        sub_items:
+          - {id: transaction_date, text_ar: "تاريخ العملية"}
+          - {id: amount, text_ar: "المبلغ"}
+          - {id: approval_code, text_ar: "رقم الموافقة (Approval Code)"}
+          - {id: stan_number, text_ar: "الرقم المرجعي (STAN)"}
+          - {id: atm_number, text_ar: "رقم الماكينة"}
+        status: verified
+      - id: CN-02
+        src_q: 2
+        text_ar: "التحقق من ظهور العملية: لو مخصومة تُسجل الشكوى فوراً، ولو معلقة (Pending/Hold) يُطلب من العميل الانتظار 3 أيام عمل ليعود المبلغ تلقائياً"
+        severity: major
+        status: verified
+      - id: CN-03
+        src_q: 6
+        text_ar: "لو العميل اعترض على نتيجة الجرد: رفع طلب اعتراض رسمي (Dispute) لإدارة التسويات والاعتراضات"
+        severity: major
+        mandatory: false
+        applies_when: "العميل اعترض على نتيجة جرد الماكينة"
+        status: verified
+    facts:
+      - {id: CN-F01, src_q: [3, 5], ar: "مدة التسوية بعد الجرد: ماكينة بنك رقيب (On-us) 5 أيام عمل، وماكينة بنك آخر (Off-us) 45 يوم عمل", values: {onus_working_days: 5, offus_working_days: 45}, status: verified}
+      - {id: CN-F02, src_q: 4, ar: "الاسترداد التلقائي للعمليات المعلقة بحد أقصى 3 أيام عمل", values: {auto_refund_working_days: 3}, status: verified}
+
+  - category_id: ATM_DEPOSIT_NOT_REFLECTED
+    group: ATM Issues
+    name_ar: "إيداع ومظهرش في الحساب"
+    name_en: "Cash Deposit Not Reflected"
+    source_section: "Cash Deposit Not Reflected – إيداع ومظهرش في الحساب"
+    source_questions:
+      1: "إيه البيانات المطلوبة لفتح شكوى؟"
+      2: "هل مطلوب إيصال الإيداع؟"
+      3: "إيه البيانات اللي لازم تتسجل عن العملية؟"
+      4: "هل فيه وقت متوقع لتسوية العملية؟"
+      5: "إيه مسار التصعيد لو المبلغ لم يظهر؟"
+      6: "إمتى يتم إغلاق الشكوى؟"
+    aliases: ["Cash Deposit Not Reflected", "إيداع ومظهرش", "الإيداع ماظهرش في الحساب", "ايداع ATM"]
+    registered_phone_required: when_action
+    verification_profile: standard
+    required_steps:
+      - id: DN-01
+        src_q: 1
+        text_ar: "لو المبلغ لا يظهر على النظام: تسجيل الشكوى بناءً على إفادة العميل. ولو ظاهر كمعاملة معلقة: يُطلب من العميل الانتظار 3 أيام عمل"
+        severity: major
+        status: verified
+      - id: DN-02
+        src_q: 3
+        text_ar: "تسجيل بيانات الشكوى كاملة"
+        severity: major
+        severity_basis: reviewer
+        sub_items:
+          - {id: transaction_date, text_ar: "تاريخ العملية"}
+          - {id: amount, text_ar: "المبلغ المودع"}
+          - {id: approval_code, text_ar: "رقم الموافقة (Approval Code)"}
+          - {id: stan_number, text_ar: "الرقم المرجعي (STAN)"}
+          - {id: atm_number, text_ar: "رقم الماكينة"}
+        status: verified
+      - id: DN-03
+        src_q: 5
+        text_ar: "لو لم تُسوَّ العملية بعد المدة المقررة: تصعيد الشكوى لفريق الدعم الفني وإدارة العمليات والشبكات عبر نظام التذاكر الداخلي"
+        severity: major
+        mandatory: false
+        applies_when: "انتهت المدة المقررة ولم تُسوَّ العملية"
+        status: verified
+    facts:
+      - {id: DN-F01, src_q: 2, ar: "إيصال الإيداع الورقي غير مطلوب، لكن العميل لازم يعرف قيمة المبلغ بدقة", status: verified}
+      - {id: DN-F02, src_q: 4, ar: "لو العملية ظاهرة على النظام يُرد المبلغ خلال 3 أيام عمل. ولو غير ظاهرة وتم فتح شكوى تستغرق التسوية وانتظار جرد الماكينة 10 أيام عمل", values: {visible_working_days: 3, audit_working_days: 10}, status: verified}
+      - {id: DN-F03, src_q: 6, ar: "تُغلق الشكوى بعد ظهور نتيجة جرد الماكينة خلال 10 أيام عمل", values: {close_working_days: 10}, status: verified}
+      - {id: DN-F04, src_q: 5, ar: "تصعيد الشكوى إلى إدارة حماية حقوق العملاء بالبنك المركزي المصري بعد استنفاد المسار الداخلي", status: general}
+
+# ---------------------------------------------------------------
+# Open items: نقاط محتاجة قرار قبل ما الـ KB يتجمد
+# ---------------------------------------------------------------
+open_items:
+  - id: OI-01
+    text_ar: "تسجيل شكوى أو اعتراض (ATM أو كريدت كارد) هل يُعتبر إجراء فعلياً يتطلب الاتصال من الرقم المسجل؟ (يؤثر على G-PHONE)"
+  - id: OI-02
+    text_ar: "استفسارات فتح الحساب والأوراق المطلوبة للقرض بتجي كتير من غير عملاء: هل التحقق من الهوية يُطبق عليها؟"
+  - id: OI-03
+    text_ar: "G-PHONE مش هيظهر في نص المكالمة غالباً. محتاجين علم caller_is_registered من بيانات المكالمة في الـ DB"
+  - id: OI-04
+    text_ar: "رقم المعرف في بدائل التحقق: يقصد به إيه بالظبط؟ (رقم العميل CIF أم الرقم القومي أم غيره)"
+  - id: OI-05
+    text_ar: "خطورة الخطوات غير المصنّفة من المراجع اتحددت بالقياس (severity_basis: analogy). تحتاج مراجعة سريعة"
+  - id: OI-06
+    text_ar: "DN-F04 (تصعيد البنك المركزي) معلومة عامة وغير معتمدة من المراجع. تُحذف أو تُؤكد"
+  - id: OI-07
+    text_ar: "category_id مؤقتة. لازم تتطابق مع أسماء الـ categories في الـ ticket DB"
