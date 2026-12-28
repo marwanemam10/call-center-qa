@@ -9,11 +9,19 @@ import httpx
 
 from ai.agents.models.audio_agents.asr_models import PROVIDERS
 
-from .schemas import CorrectionItem, JudgeResult, PreparedAudio, TranscriptSegment, WordTimestamp
+from .schemas import (
+    AlignedSegment,
+    CorrectionItem,
+    JudgedSegment,
+    JudgeResult,
+    PreparedAudio,
+    SpeakerRole,
+)
 from .transcription import PROJECT_ROOT, load_prompt
 
 DEFAULT_REFERENCE_PATH = PROJECT_ROOT / "docs" / "Raqeeb Bank Critical STT Reference.txt"
 DEFAULT_JUDGE_MODEL = PROVIDERS["gemini_judge"]["default_model"]
+ALLOWED_ROLES: set[SpeakerRole] = {"agent", "customer", "unknown"}
 
 
 def load_stt_reference(reference_path: Path | None = None) -> str:
@@ -33,20 +41,30 @@ def _extract_json_object(raw_text: str) -> dict[str, Any]:
     return json.loads(cleaned)
 
 
-def verify_transcript_with_judge(
+def _normalize_speaker_map(raw_map: Any) -> dict[str, SpeakerRole]:
+    if not isinstance(raw_map, dict):
+        return {}
+    speaker_map: dict[str, SpeakerRole] = {}
+    for key, val in raw_map.items():
+        role = str(val).strip().lower()
+        speaker_map[str(key).strip()] = role if role in ALLOWED_ROLES else "unknown"  # type: ignore[assignment]
+    return speaker_map
+
+
+def verify_aligned_transcript_with_judge(
     audio: PreparedAudio,
-    aligned_segments: list[TranscriptSegment],
-    word_timestamps: list[WordTimestamp],
+    aligned_segments: list[AlignedSegment],
     api_key: str,
     model: str = DEFAULT_JUDGE_MODEL,
     reference_text: str | None = None,
     prompt: str | None = None,
     timeout: float = 120.0,
 ) -> JudgeResult:
-    """Verify Cohere transcript segments against original audio using Gemini Judge.
+    """Verify diarized segments against original audio, map speakers, and fix STT errors.
 
-    Uses a strict 1-to-1 `id` mapping so original `start`/`end` timestamps and
-    segment boundaries are preserved, while logging every correction made.
+    Preserves exact `start`/`end` timestamps from Alignment via strict 1-to-1 `id` mapping
+    and applies `speaker_map` (`speaker_1`/`speaker_2` -> `agent`/`customer`) consistently
+    across all segments in Python.
     """
     cfg = PROVIDERS["gemini_judge"]
     url = cfg["url"].format(model=model)
@@ -54,13 +72,17 @@ def verify_transcript_with_judge(
     reference = reference_text if reference_text is not None else load_stt_reference()
 
     numbered_segments = [
-        {"id": i, "start": seg.start, "end": seg.end, "text": seg.text}
+        {
+            "id": i,
+            "start": round(seg.start, 2),
+            "end": round(seg.end, 2),
+            "speaker": seg.speaker,
+            "text": seg.text,
+        }
         for i, seg in enumerate(aligned_segments)
     ]
-    words_payload = [w.model_dump() for w in word_timestamps]
     context_text = (
         f"ALIGNED_SEGMENTS:\n{json.dumps(numbered_segments, ensure_ascii=False)}\n\n"
-        f"WORD_TIMESTAMPS:\n{json.dumps(words_payload, ensure_ascii=False)}\n\n"
         f"BANKING_CRITICAL_STT_REFERENCE:\n{reference}"
     )
     audio_b64 = base64.b64encode(audio.content).decode("utf-8")
@@ -104,18 +126,19 @@ def verify_transcript_with_judge(
     raw_text = "\n".join(p.get("text", "") for p in parts if "text" in p).strip()
     parsed = _extract_json_object(raw_text)
 
-    returned_items = parsed.get("segments") or parsed.get("transcript_segments") or []
+    speaker_map = _normalize_speaker_map(parsed.get("speaker_map"))
     text_by_id = {
         int(item["id"]): str(item.get("text", "")).strip()
-        for item in returned_items
-        if "id" in item and str(item.get("text", "")).strip()
+        for item in (parsed.get("segments") or [])
+        if isinstance(item, dict) and "id" in item and str(item.get("text", "")).strip()
     }
 
-    # Preserve exact original timestamps and segment count from Cohere
+    # Deterministically keep exact alignment timestamps and apply speaker_map
     segments = [
-        TranscriptSegment(
-            start=seg.start,
-            end=seg.end,
+        JudgedSegment(
+            start=round(seg.start, 2),
+            end=round(seg.end, 2),
+            speaker=speaker_map.get(seg.speaker.strip(), "unknown"),
             text=text_by_id.get(i, seg.text),
         )
         for i, seg in enumerate(aligned_segments)
@@ -130,13 +153,17 @@ def verify_transcript_with_judge(
             }
         )
         for item in (parsed.get("corrections") or [])
-        if isinstance(item, dict) and item.get("from") and item.get("to")
+        if isinstance(item, dict)
+        and item.get("from")
+        and item.get("to")
+        and str(item.get("from")).strip() != str(item.get("to")).strip()
     ]
 
     review_reasons = [str(r) for r in (parsed.get("review_reasons") or []) if str(r).strip()]
 
     return JudgeResult(
-        transcript_segments=segments,
+        speaker_map=speaker_map,
+        segments=segments,
         corrections=corrections,
         needs_review=bool(parsed.get("needs_review", False)),
         review_reasons=review_reasons,
