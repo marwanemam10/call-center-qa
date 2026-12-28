@@ -231,6 +231,7 @@ node_modules/
 data/
 audio_testing/
 result.json
+asr_out.json
 *.wav
 *.mp3
 *.m4a

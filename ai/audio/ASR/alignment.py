@@ -1,4 +1,4 @@
-from .schemas import TranscriptSegment, WordTimestamp
+from .schemas import AlignedSegment, WordTimestamp
 
 SENTENCE_ENDINGS = (".", "؟", "?", "!")
 
@@ -6,16 +6,16 @@ SENTENCE_ENDINGS = (".", "؟", "?", "!")
 def group_words_into_segments(
     words: list[WordTimestamp],
     pause_threshold: float = 0.5,
-) -> list[TranscriptSegment]:
-    """Group word-level timestamps from Cohere into sentence/pause-based segments.
+) -> list[AlignedSegment]:
+    """Optional helper: group word-level timestamps by pause/punctuation.
 
-    Splits a new segment whenever the silence gap between consecutive words is at
-    least `pause_threshold` seconds or the previous word ends with sentence punctuation.
+    NOTE: The production speaker-aware alignment is handled by Hendy's
+    Diarization + Alignment step, which outputs `AlignedTranscript`.
     """
     if not words:
         return []
 
-    segments: list[TranscriptSegment] = []
+    segments: list[AlignedSegment] = []
     current_words: list[str] = []
     seg_start: float | None = None
     prev_end: float | None = None
@@ -30,9 +30,10 @@ def group_words_into_segments(
 
         if current_words and (gap >= pause_threshold or ends_sentence):
             segments.append(
-                TranscriptSegment(
+                AlignedSegment(
                     start=round(seg_start if seg_start is not None else item.start, 2),
                     end=round(prev_end if prev_end is not None else item.end, 2),
+                    speaker="speaker_1",
                     text=" ".join(current_words),
                 )
             )
@@ -46,9 +47,10 @@ def group_words_into_segments(
 
     if current_words and seg_start is not None and prev_end is not None:
         segments.append(
-            TranscriptSegment(
+            AlignedSegment(
                 start=round(seg_start, 2),
                 end=round(prev_end, 2),
+                speaker="speaker_1",
                 text=" ".join(current_words),
             )
         )

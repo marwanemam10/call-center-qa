@@ -51,8 +51,8 @@ def transcribe_with_cohere(
     words = [
         WordTimestamp(
             word=str(item.get("word", item.get("text", ""))).strip(),
-            start=float(item["start"]),
-            end=float(item["end"]),
+            start=round(float(item["start"]), 2),
+            end=round(float(item["end"]), 2),
         )
         for item in (payload.get("words") or [])
         if "start" in item and "end" in item and str(item.get("word", item.get("text", ""))).strip()
