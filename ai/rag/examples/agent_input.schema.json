@@ -287,6 +287,38 @@
           "title": "Group",
           "type": "string"
         },
+        "answer_type": {
+          "enum": [
+            "step",
+            "fact",
+            "forbidden"
+          ],
+          "title": "Answer Type",
+          "type": "string"
+        },
+        "allowed_statuses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Statuses",
+          "type": "array"
+        },
+        "compliant_status": {
+          "title": "Compliant Status",
+          "type": "string"
+        },
+        "fixed_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fixed Status"
+        },
         "question_ar": {
           "title": "Question Ar",
           "type": "string"
@@ -433,6 +465,9 @@
       "required": [
         "item_id",
         "group",
+        "answer_type",
+        "allowed_statuses",
+        "compliant_status",
         "question_ar",
         "source_text_ar"
       ],

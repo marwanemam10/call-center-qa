@@ -6,6 +6,12 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from ai.rag.bundle import SOPBundle
+from ai.rag.statuses import (
+    AnswerType,
+    allowed_statuses_for,
+    compliant_status_for,
+    render_status_definitions_ar,
+)
 
 
 class ChecklistItem(BaseModel):
@@ -13,6 +19,10 @@ class ChecklistItem(BaseModel):
 
     item_id: str
     group: Literal["global_step", "category_step", "fact", "forbidden", "override"]
+    answer_type: AnswerType
+    allowed_statuses: list[str]
+    compliant_status: str
+    fixed_status: str | None = None
     question_ar: str
     source_text_ar: str
     condition_ar: str | None = None
@@ -66,12 +76,14 @@ def build_checklist(bundle: SOPBundle) -> list[ChecklistItem]:
         mandatory = step.get("mandatory")
         not_applicable = False
         note_ar: str | None = None
+        fixed_status: str | None = None
 
         if sid == "G-PHONE":
             mode = bundle.registered_phone_required
             if mode == "never":
                 not_applicable = True
                 note_ar = "لا ينطبق على هذه الفئة"
+                fixed_status = "not_applicable"
                 applies_when = None
             elif mode == "always":
                 applies_when = None
@@ -84,6 +96,10 @@ def build_checklist(bundle: SOPBundle) -> list[ChecklistItem]:
             ChecklistItem(
                 item_id=sid,
                 group="global_step",
+                answer_type="step",
+                allowed_statuses=allowed_statuses_for("step"),
+                compliant_status=compliant_status_for("step"),
+                fixed_status=fixed_status,
                 question_ar=question_ar,
                 source_text_ar=text_ar,
                 condition_ar=condition_ar,
@@ -109,6 +125,9 @@ def build_checklist(bundle: SOPBundle) -> list[ChecklistItem]:
             ChecklistItem(
                 item_id=sid,
                 group="category_step",
+                answer_type="step",
+                allowed_statuses=allowed_statuses_for("step"),
+                compliant_status=compliant_status_for("step"),
                 question_ar=_format_step_question(text_ar),
                 source_text_ar=text_ar,
                 condition_ar=condition_ar,
@@ -128,6 +147,9 @@ def build_checklist(bundle: SOPBundle) -> list[ChecklistItem]:
             ChecklistItem(
                 item_id=fid,
                 group="fact",
+                answer_type="fact",
+                allowed_statuses=allowed_statuses_for("fact"),
+                compliant_status=compliant_status_for("fact"),
                 question_ar=f"لو الموظف ذكر المعلومة دي، هل ذكرها صح؟ {ar}",
                 source_text_ar=ar,
             )
@@ -146,6 +168,9 @@ def build_checklist(bundle: SOPBundle) -> list[ChecklistItem]:
             ChecklistItem(
                 item_id=pid,
                 group="forbidden",
+                answer_type="forbidden",
+                allowed_statuses=allowed_statuses_for("forbidden"),
+                compliant_status=compliant_status_for("forbidden"),
                 question_ar=f"هل حصل إن الموظف: {text_ar}؟ (الإجابة الصحيحة: لا)",
                 source_text_ar=text_ar,
                 severity=pit.get("severity"),
@@ -166,6 +191,7 @@ def render_checklist_for_prompt(
         sections.append(
             f"=== SOP Checklist: {bundle.name_ar} ({bundle.name_en}) | {bundle.kb_key} | KB {bundle.kb_version} ==="
         )
+    sections.append(render_status_definitions_ar())
 
     group_headers = [
         ("global_step", "## الخطوات العامة (Global Steps)"),
@@ -182,7 +208,10 @@ def render_checklist_for_prompt(
         for item in grp_items:
             sev_tag = f" [{item.severity}]" if item.severity else ""
             if item.not_applicable_for_category:
-                lines.append(f"- [{item.item_id}]{sev_tag} [{item.note_ar}] {item.source_text_ar}")
+                lines.append(
+                    f"- [{item.item_id}]{sev_tag} [{item.note_ar}] {item.source_text_ar} "
+                    f"(fixed_status={item.fixed_status})"
+                )
                 continue
             lines.append(f"- [{item.item_id}]{sev_tag} {item.question_ar}")
             if item.condition_ar:
@@ -200,6 +229,8 @@ def render_checklist_for_prompt(
                 lines.append(f"  * استثناء: {item.override_note}")
             for exc in item.exception_notes:
                 lines.append(f"  * {exc}")
+            lines.append(f"  * الإجابات المسموحة: {', '.join(item.allowed_statuses)}")
+            lines.append(f"  * الإجابة السليمة: {item.compliant_status}")
         sections.append("\n".join(lines))
 
     return "\n\n".join(sections)

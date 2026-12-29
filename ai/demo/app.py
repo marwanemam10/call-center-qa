@@ -235,14 +235,21 @@ def main() -> None:
             st.caption(title_en)
             for item in grp_items:
                 sev = _severity_badge(item.severity)
+                allowed_badges = " ".join(f"`{s}`" for s in item.allowed_statuses)
+                type_badge = f"`{item.answer_type}`"
                 if item.not_applicable_for_category:
                     st.markdown(
                         f"<div class='rtl-box' dir='auto'>➖ <b>{item.item_id}</b> ({sev}) — "
-                        f"<i>{item.note_ar}</i>: {item.source_text_ar}</div>",
+                        f"<i>{item.note_ar}</i> ({type_badge}, <code>{item.fixed_status}</code>): "
+                        f"{item.source_text_ar}</div>",
                         unsafe_allow_html=True,
                     )
                     continue
-                lines = [f"<b>{item.item_id}</b> ({sev}): {item.question_ar}"]
+                lines = [
+                    f"<b>{item.item_id}</b> ({sev}) | نوع الإجابة: <code>{item.answer_type}</code> | السليمة: <code>{item.compliant_status}</code>",
+                    item.question_ar,
+                    f"<small>الإجابات المسموحة: {', '.join(item.allowed_statuses)}</small>",
+                ]
                 if item.condition_ar:
                     lines.append(f"<small>📌 {item.condition_ar}</small>")
                 for sub in item.sub_items:

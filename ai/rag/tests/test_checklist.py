@@ -5,6 +5,7 @@ from pathlib import Path
 
 from ai.rag.bundle import get_sop_bundle, list_kb_keys
 from ai.rag.checklist import ChecklistItem, build_checklist, render_checklist_for_prompt
+from ai.rag.statuses import ALLOWED_STATUSES, COMPLIANT_STATUS, STATUS_DEFINITIONS
 
 KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 
@@ -97,9 +98,17 @@ def test_render_checklist_for_prompt_contains_all_items():
         bundle = get_sop_bundle(key, KB_PATH)
         checklist = build_checklist(bundle)
         rendered = render_checklist_for_prompt(checklist, bundle=bundle)
+        for code in STATUS_DEFINITIONS:
+            assert code in rendered
         for item in checklist:
             assert item.item_id in rendered
+            assert item.allowed_statuses == ALLOWED_STATUSES[item.answer_type]
+            assert item.compliant_status == COMPLIANT_STATUS[item.answer_type]
             if item.question_ar:
                 assert item.question_ar in rendered
             if item.not_applicable_for_category:
                 assert "لا ينطبق على هذه الفئة" in rendered
+                assert item.fixed_status == "not_applicable"
+            else:
+                assert ", ".join(item.allowed_statuses) in rendered
+                assert f"الإجابة السليمة: {item.compliant_status}" in rendered

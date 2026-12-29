@@ -46,9 +46,14 @@ Deterministic SOP lookup by `kb_key` (no embeddings, no network).
 - `list_kb_keys(kb_path=DEFAULT_KB_PATH) -> list[str]`
 - `get_sop_bundle(kb_key: str, kb_path=DEFAULT_KB_PATH) -> SOPBundle`
 
+### `ai/rag/statuses.py`
+Single source of truth for Agent 1 answer vocabularies and Arabic definitions (`step`, `fact`, `forbidden`).
+- `ALLOWED_STATUSES`, `COMPLIANT_STATUS`, `STATUS_DEFINITIONS`
+- `allowed_statuses_for(answer_type)`, `compliant_status_for(answer_type)`, `render_status_definitions_ar()`
+
 ### `ai/rag/checklist.py`
 Deterministic Arabic checklist builder and prompt renderer (no LLM, no network).
-- `ChecklistItem(BaseModel)`: `item_id`, `group`, `question_ar`, `source_text_ar`, `condition_ar`, `severity`, `mandatory`, `applies_when`, `order`, `order_matters`, `sub_items`, `alternatives`, `override_note`, `exception_notes`, `not_applicable_for_category`, `note_ar`, `cross_category`.
+- `ChecklistItem(BaseModel)`: `item_id`, `group`, `answer_type`, `allowed_statuses`, `compliant_status`, `fixed_status`, `question_ar`, `source_text_ar`, `condition_ar`, `severity`, `mandatory`, `applies_when`, `order`, `order_matters`, `sub_items`, `alternatives`, `override_note`, `exception_notes`, `not_applicable_for_category`, `note_ar`, `cross_category`.
 - `build_checklist(bundle: SOPBundle) -> list[ChecklistItem]`
 - `render_checklist_for_prompt(checklist: list[ChecklistItem], bundle: SOPBundle | None = None) -> str`
 

@@ -60,6 +60,7 @@ ai/
 │   ├── chunker.py                  # Pure YAML -> JSONL chunker
 │   ├── build_chunks.py             # CLI to rebuild kb_chunks.jsonl & kb_excluded.jsonl
 │   ├── bundle.py                       # list_kb_keys(), get_sop_bundle()
+│   ├── statuses.py                 # Single source of truth for answer vocabularies
 │   ├── checklist.py                # build_checklist(), render_checklist_for_prompt()
 │   ├── index.py                    # DeepInfraEmbedder (disk-cached), KBIndex, build_index()
 │   ├── call_analysis.py            # load_call(), guess_category(), match_evidence(), match_facts(), compare_with_expected()
@@ -172,7 +173,9 @@ print(agent_input.checklist_prompt_text)
 | `window_stride` | `int` | Word window stride | `6` |
 | `call` | `Call` | Normalized turns (`role`, `start`, `end`, `text`), `employee_speaker`, `role_source`, `warnings` | `Call(...)` |
 | `kb_key` | `str` | Active category key | `"LOAN_INSTALLMENT"` |
-| `category_source` | `"from_ticket" \| "guessed"` | Whether `kb_key` came from ticket/call JSON or semantic guess | `"guessed"` |
+| `category_source` | `"ticket_kb_key" \| "ticket_subcategory" \| "guessed_within_category" \| "guessed"` | How `kb_key` was resolved | `"guessed"` |
+| `needs_review` | `bool` | Whether human review is flagged (guessed category, mismatch, or call `needs_review`) | `true` |
+| `warnings` | `list[str]` | Pipeline + call validation warnings | `[]` |
 | `category_guesses` | `CategoryGuessResult` | Top-3 guessed categories (`first_two_turns` and `all_turns`) | `CategoryGuessResult(...)` |
 | `category_check` | `str \| None` | `"matches the ticket"` / `"differs from the ticket (...)"` when ticket key exists | `None` |
 | `checklist` | `list[ChecklistItem]` | Ordered checklist items (`global_step`, `category_step`, `fact`, `forbidden`) | `[ChecklistItem(...)]` |
