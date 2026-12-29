@@ -112,3 +112,29 @@ def test_render_checklist_for_prompt_contains_all_items():
             else:
                 assert ", ".join(item.allowed_statuses) in rendered
                 assert f"الإجابة السليمة: {item.compliant_status}" in rendered
+
+
+def test_checklist_answer_types():
+    for key in list_kb_keys(KB_PATH):
+        checklist = build_checklist(get_sop_bundle(key, KB_PATH))
+        for item in checklist:
+            assert item.answer_type in ALLOWED_STATUSES
+            assert item.allowed_statuses == ALLOWED_STATUSES[item.answer_type]
+            assert item.compliant_status == COMPLIANT_STATUS[item.answer_type]
+            if key == "LOAN_INSTALLMENT" and item.item_id == "G-PHONE":
+                assert item.answer_type == "step"
+                assert item.fixed_status == "not_applicable"
+
+
+def test_prompt_contains_answer_vocab():
+    for key in list_kb_keys(KB_PATH):
+        bundle = get_sop_bundle(key, KB_PATH)
+        checklist = build_checklist(bundle)
+        rendered = render_checklist_for_prompt(checklist, bundle=bundle)
+        assert "تعريف حالات التقييم" in rendered
+        for code in STATUS_DEFINITIONS:
+            assert code in rendered
+        for item in checklist:
+            if not item.not_applicable_for_category:
+                assert f"الإجابات المسموحة: {', '.join(item.allowed_statuses)}" in rendered
+                assert f"الإجابة السليمة: {item.compliant_status}" in rendered

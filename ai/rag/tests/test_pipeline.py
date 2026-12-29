@@ -94,3 +94,42 @@ def test_mismatch_and_unknown_names_set_needs_review(tmp_path: Path):
     )
     assert res_unknown.needs_review is True
     assert len(res_unknown.warnings) >= 2
+
+
+def test_category_subcategory_mismatch_flags_review(tmp_path: Path):
+    index, cfg = _make_index(tmp_path)
+    res = prepare_agent_input(
+        CALL_1_PATH, category="Loans", subcategory_id=7, index=index, config=cfg
+    )
+    assert res.kb_key == "CARD_LOST_STOLEN"
+    assert res.category_source == "ticket_subcategory"
+    assert res.needs_review is True
+    assert any("تعارض" in w for w in res.warnings)
+
+
+def test_unknown_category_or_subcategory_flags_review(tmp_path: Path):
+    index, cfg = _make_index(tmp_path)
+    res_sub = prepare_agent_input(
+        CALL_1_PATH, subcategory="UnknownSub", index=index, config=cfg
+    )
+    assert res_sub.needs_review is True
+    assert res_sub.category_source == "guessed"
+    assert any("UnknownSub" in w for w in res_sub.warnings)
+
+    res_both = prepare_agent_input(
+        CALL_1_PATH, category="UnknownCat", subcategory_id=999, index=index, config=cfg
+    )
+    assert res_both.needs_review is True
+    assert res_both.category_source == "guessed"
+    assert len(res_both.warnings) >= 2
+
+
+def test_guessed_sources_set_needs_review(tmp_path: Path):
+    index, cfg = _make_index(tmp_path)
+    res_full = prepare_agent_input(CALL_1_PATH, index=index, config=cfg)
+    assert res_full.category_source == "guessed"
+    assert res_full.needs_review is True
+
+    res_within = prepare_agent_input(CALL_1_PATH, category="Loans", index=index, config=cfg)
+    assert res_within.category_source == "guessed_within_category"
+    assert res_within.needs_review is True
