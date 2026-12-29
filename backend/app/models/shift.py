@@ -1,8 +1,7 @@
-from datetime import datetime
+from datetime import time
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Identity, String, func
-from sqlalchemy.dialects.postgresql import ExcludeConstraint
+from sqlalchemy import BigInteger, CheckConstraint, Identity, String, Time
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -15,12 +14,7 @@ if TYPE_CHECKING:
 class Shift(Base):
     __tablename__ = "shifts"
     __table_args__ = (
-        CheckConstraint("end_at > start_at", name="end_after_start"),
-        ExcludeConstraint(
-            (func.tstzrange(mapped_column("start_at"), mapped_column("end_at")), "&&"),
-            name="excl_shifts_no_overlap",
-            using="gist",
-        ),
+        CheckConstraint("start_at <> end_at", name="distinct_times"),
     )
 
     id: Mapped[int] = mapped_column(
@@ -29,8 +23,8 @@ class Shift(Base):
         primary_key=True,
     )
     name: Mapped[str] = mapped_column(String(100), nullable=False)
-    start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    start_at: Mapped[time] = mapped_column(Time(timezone=False), nullable=False)
+    end_at: Mapped[time] = mapped_column(Time(timezone=False), nullable=False)
 
     # Relationships
     calls: Mapped[list["Call"]] = relationship(back_populates="shift")

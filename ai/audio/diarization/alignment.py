@@ -97,8 +97,8 @@ def align_words_with_diarization(
         if cur_speaker is not None and speaker != cur_speaker:
             segments.append(
                 AlignedSegment(
-                    start=cur_start,
-                    end=cur_end,
+                    start=round(cur_start, 2),
+                    end=round(cur_end, 2),
                     speaker=cur_speaker,
                     text=" ".join(cur_words),
                 )
@@ -117,8 +117,8 @@ def align_words_with_diarization(
     if cur_speaker is not None and cur_words:
         segments.append(
             AlignedSegment(
-                start=cur_start,
-                end=cur_end,
+                start=round(cur_start, 2),
+                end=round(cur_end, 2),
                 speaker=cur_speaker,
                 text=" ".join(cur_words),
             )

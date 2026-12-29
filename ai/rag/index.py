@@ -123,7 +123,9 @@ class DeepInfraEmbedder:
         query_prefix: str | None = None,
         passage_prefix: str | None = None,
     ) -> None:
-        load_dotenv()
+        repo_root = Path(__file__).resolve().parents[2]
+        load_dotenv(repo_root / ".env", override=False)
+        load_dotenv(repo_root / "backend" / ".env", override=False)
         self.model_name = model_name or os.environ.get("RAQEEB_EMBED_MODEL", DEFAULT_MODEL)
         self.api_url = api_url or os.environ.get("RAQEEB_EMBED_API_URL", DEFAULT_DEEPINFRA_URL)
         self._api_key = api_key if api_key is not None else os.environ.get("DEEPINFRA_API_KEY", "")
