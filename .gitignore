@@ -240,3 +240,8 @@ asr_out.json
 .idea/
 .vscode/
 .DS_Store
+
+# RAQEEB RAG
+!ai/rag/data/
+ai/rag/data/index/
+.cache/

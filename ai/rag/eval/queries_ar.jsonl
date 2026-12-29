@@ -1,0 +1,84 @@
+{"qid": "Q01", "query": "هو انا ممكن اشوف قسطي كام الشهر ده من الابلكيشن ولا لازم اكلمكم؟", "kb_key": "LOAN_INSTALLMENT", "expected_ids": ["LI-F01"], "split": "dev", "style": "customer"}
+{"qid": "Q02", "query": "لو اتأخرت في دفع القسط بتحسبوا عليا غرامة قد ايه؟", "kb_key": "LOAN_INSTALLMENT", "expected_ids": ["LI-F03"], "split": "dev", "style": "customer"}
+{"qid": "Q03", "query": "العميل بيقول إنه حول الفلوس ولسه القسط باين عليه إنه مدفوعش، أعمله إيه؟", "kb_key": "LOAN_INSTALLMENT", "expected_ids": ["LI-02"], "split": "dev", "style": "employee"}
+{"qid": "Q04", "query": "ينفع أحط فلوس القسط بدري عن ميعاده والمرتب بيتسحب منه إمتى؟", "kb_key": "LOAN_INSTALLMENT", "expected_ids": ["LI-F02", "LI-F04"], "split": "test", "style": "customer"}
+{"qid": "Q05", "query": "قبل ما أقول للعميل تفاصيل قسطه أراجع إيه على السيستم الأول؟", "kb_key": "LOAN_INSTALLMENT", "expected_ids": ["LI-01"], "split": "test", "style": "employee"}
+{"qid": "Q06", "query": "بدفع قسط القرض إزاي غير إني أروح الفرع؟", "kb_key": "LOAN_INSTALLMENT", "expected_ids": ["LI-F02"], "split": "test", "style": "customer"}
+{"qid": "Q07", "query": "عايز أطلع ورقة تثبت إني خلصت القرض خالص، شروطها إيه؟", "kb_key": "LOAN_CLEARANCE", "expected_ids": ["LC-F01", "LC-F06"], "split": "dev", "style": "customer"}
+{"qid": "Q08", "query": "شهادة المخالصة بتكلف كام وبتجهز بعد كام يوم؟", "kb_key": "LOAN_CLEARANCE", "expected_ids": ["LC-F02", "LC-F04"], "split": "dev", "style": "customer"}
+{"qid": "Q09", "query": "أقدم على المخالصة أونلاين ولا لازم أروح بنفسي؟", "kb_key": "LOAN_CLEARANCE", "expected_ids": ["LC-F03"], "split": "dev", "style": "customer"}
+{"qid": "Q10", "query": "لو حبيت أقفل القرض بدري وأسدد الباقي كله مرة واحدة، العمولة كام؟", "kb_key": "LOAN_CLEARANCE", "expected_ids": ["LC-F05"], "split": "test", "style": "customer"}
+{"qid": "Q11", "query": "العميل بيسأل إيه الفرق بين السداد المبكر وشهادة إخلاء الطرف؟", "kb_key": "LOAN_CLEARANCE", "expected_ids": ["LC-F05", "LC-F06"], "split": "test", "style": "employee"}
+{"qid": "Q12", "query": "عليا جنيه واحد متبقي في القرض، ينفع أستخرج المخالصة دلوقتي؟", "kb_key": "LOAN_CLEARANCE", "expected_ids": ["LC-F01"], "split": "test", "style": "customer"}
+{"qid": "Q13", "query": "بعرف يوم استحقاق القسط منين؟", "kb_key": "LOAN_INSTALLMENT_DUE_DATE", "expected_ids": ["LD-F01"], "split": "dev", "style": "customer"}
+{"qid": "Q14", "query": "هل ميعاد القسط بيتغير من شهر للتاني ولا ثابت؟", "kb_key": "LOAN_INSTALLMENT_DUE_DATE", "expected_ids": ["LD-F02"], "split": "dev", "style": "customer"}
+{"qid": "Q15", "query": "لو يوم القسط صادف عطلة رسمية البنك بيخصمه إمتى؟", "kb_key": "LOAN_INSTALLMENT_DUE_DATE", "expected_ids": ["LD-F03"], "split": "dev", "style": "customer"}
+{"qid": "Q16", "query": "بتدوني كام يوم سماح بعد الميعاد قبل ما تنزل الغرامة؟", "kb_key": "LOAN_INSTALLMENT_DUE_DATE", "expected_ids": ["LD-F04"], "split": "test", "style": "customer"}
+{"qid": "Q17", "query": "لو حساب العميل مفيهوش رصيد يوم السداد الغرامة بتبدأ إمتى؟", "kb_key": "LOAN_INSTALLMENT_DUE_DATE", "expected_ids": ["LD-F04"], "split": "test", "style": "employee"}
+{"qid": "Q18", "query": "محتاج أعرف قسطي بينزل يوم كام بالظبط كل شهر", "kb_key": "LOAN_INSTALLMENT_DUE_DATE", "expected_ids": ["LD-F01", "LD-F02"], "split": "test", "style": "customer"}
+{"qid": "Q19", "query": "أنا موظف وعايز أقدم على قرض شخصي، الورق المطلوب والسن إيه؟", "kb_key": "LOAN_REQUIREMENTS", "expected_ids": ["LR-F01"], "split": "dev", "style": "customer"}
+{"qid": "Q20", "query": "عندي مشروع خاص وعايز قرض شخصي، بتطلبوا كشف حساب كام شهر؟", "kb_key": "LOAN_REQUIREMENTS", "expected_ids": ["LR-F02", "LR-F09"], "split": "dev", "style": "customer"}
+{"qid": "Q21", "query": "لو هاخد قرض بضمان شهادة ادخار عندكم، تقدروا تمولوني لحد كام في المية؟", "kb_key": "LOAN_REQUIREMENTS", "expected_ids": ["LR-F03"], "split": "dev", "style": "customer"}
+{"qid": "Q22", "query": "أنا دكتور وعايز تمويل، الحد الأقصى كام وهل لازم كشف حساب؟", "kb_key": "LOAN_REQUIREMENTS", "expected_ids": ["LR-F06"], "split": "test", "style": "customer"}
+{"qid": "Q23", "query": "بكام أقصى نسبة للقسط من مرتبي الشهري؟", "kb_key": "LOAN_REQUIREMENTS", "expected_ids": ["LR-F08"], "split": "test", "style": "customer"}
+{"qid": "Q24", "query": "العميل طالع معاش وبيسأل عن شروط التمويل والسن", "kb_key": "LOAN_REQUIREMENTS", "expected_ids": ["LR-F07"], "split": "test", "style": "employee"}
+{"qid": "Q25", "query": "الفيزا الجديدة وصلتني وعايز أشغلها دلوقتي أعمل إيه؟", "kb_key": "CARD_ACTIVATION", "expected_ids": ["CA-01", "CA-F01"], "split": "dev", "style": "customer"}
+{"qid": "Q26", "query": "إيه البيانات الإضافية اللي أسألها للعميل عشان أفعل له الكارت؟", "kb_key": "CARD_ACTIVATION", "expected_ids": ["CA-01"], "split": "dev", "style": "employee"}
+{"qid": "Q27", "query": "رحت ماكينة بنك تاني عشان أحط الباسورد والتفعيل منفعش ليه؟", "kb_key": "CARD_ACTIVATION", "expected_ids": ["CA-02", "CA-F03"], "split": "dev", "style": "customer"}
+{"qid": "Q28", "query": "التفعيل بيشتغل في ساعتها ولا بستنى يومين؟", "kb_key": "CARD_ACTIVATION", "expected_ids": ["CA-F02"], "split": "test", "style": "customer"}
+{"qid": "Q29", "query": "الشريحة بتاعة الكارت باظت ومش بتقرا، أطلع غيره إزاي وبكام؟", "kb_key": "CARD_ACTIVATION", "expected_ids": ["CA-F04"], "split": "test", "style": "customer"}
+{"qid": "Q30", "query": "بعد ما أفعل الكارت للعميل على التليفون أوجهه يعمل إيه؟", "kb_key": "CARD_ACTIVATION", "expected_ids": ["CA-02", "CA-F01"], "split": "test", "style": "employee"}
+{"qid": "Q31", "query": "إيه أنواع الكروت اللي بتطلعوها وتكلفة كل نوع كام؟", "kb_key": "CARD_ISSUANCE", "expected_ids": ["CI-F01", "CI-F02"], "split": "dev", "style": "customer"}
+{"qid": "Q32", "query": "أعرف منين العميل يطلعله Inspire ولا Platinum قبل ما أبلغه بالرسوم؟", "kb_key": "CARD_ISSUANCE", "expected_ids": ["CI-01", "CI-F01"], "split": "dev", "style": "employee"}
+{"qid": "Q33", "query": "أول مرة أطلع كارت، أروح فين ومحتاج ورق إيه؟", "kb_key": "CARD_ISSUANCE", "expected_ids": ["CI-F03"], "split": "dev", "style": "customer"}
+{"qid": "Q34", "query": "الكارت الجديد بيوصل البيت بعد كام يوم ومنين أغير عنوان الشحن؟", "kb_key": "CARD_ISSUANCE", "expected_ids": ["CI-F05", "CI-F06"], "split": "test", "style": "customer"}
+{"qid": "Q35", "query": "عايز أطلع بدل فاقد أو أجدد كارت، أعمل ده من التليفون؟", "kb_key": "CARD_ISSUANCE", "expected_ids": ["CI-F04"], "split": "test", "style": "customer"}
+{"qid": "Q36", "query": "العميل طالب يغير عنوان توصيل الكارت، الإجراء إيه؟", "kb_key": "CARD_ISSUANCE", "expected_ids": ["CI-F05"], "split": "test", "style": "employee"}
+{"qid": "Q37", "query": "محفظتي اتسرقت والكارت جواها، أقفله حالاً إزاي؟", "kb_key": "CARD_LOST_STOLEN", "expected_ids": ["LS-01", "LS-02"], "split": "dev", "style": "customer"}
+{"qid": "Q38", "query": "العميل بيبلغ عن سرقة الفيزا، أتحقق من بياناته كلها الأول ولا أوقف الكارت على طول؟", "kb_key": "CARD_LOST_STOLEN", "expected_ids": ["LS-01", "LS-02", "LS-V01", "OVERRIDE::G-VERIFY"], "split": "dev", "style": "employee"}
+{"qid": "Q39", "query": "لو لقيت الكارت بعد ما وقفته ينفع أرجع أشغله تاني؟", "kb_key": "CARD_LOST_STOLEN", "expected_ids": ["LS-F01"], "split": "dev", "style": "customer"}
+{"qid": "Q40", "query": "في سحوبات اتعملت على الكارت المسروق معرفش عنها حاجة، أعمل إيه؟", "kb_key": "CARD_LOST_STOLEN", "expected_ids": ["LS-06"], "split": "test", "style": "customer"}
+{"qid": "Q41", "query": "العميل وقف الكارت وعايز يطلع غيره، أعمل معاه إيه قبل الإصدار والرسوم كام؟", "kb_key": "CARD_LOST_STOLEN", "expected_ids": ["LS-03", "LS-04", "LS-05", "LS-F02"], "split": "test", "style": "employee"}
+{"qid": "Q42", "query": "تكلفة كارت بدل الفاقد كام للانسباير والبلاتينوم؟", "kb_key": "CARD_LOST_STOLEN", "expected_ids": ["LS-F02"], "split": "test", "style": "customer"}
+{"qid": "Q43", "query": "أقدر أسحب لحد كام في اليوم من الماكينة؟", "kb_key": "ATM_WITHDRAWAL", "expected_ids": ["AW-F01"], "split": "dev", "style": "customer"}
+{"qid": "Q44", "query": "لو سحبت من ماكينة مش تبعكم بتخصموا عمولة قد إيه؟", "kb_key": "ATM_WITHDRAWAL", "expected_ids": ["AW-F02"], "split": "dev", "style": "customer"}
+{"qid": "Q45", "query": "الماكينة بلعت الكارت بتاعي، أعمل إيه وهل هدفع فلوس لبدل الفاقد؟", "kb_key": "ATM_WITHDRAWAL", "expected_ids": ["AW-01"], "split": "dev", "style": "customer"}
+{"qid": "Q46", "query": "نسيت الرقم السري بتاع الكارت، أغيره إزاي؟", "kb_key": "ATM_WITHDRAWAL", "expected_ids": ["AW-02"], "split": "test", "style": "customer"}
+{"qid": "Q47", "query": "العميل بيسأل ليه الماكينة رفضت تديله فلوس رغم إن الكارت معاه؟", "kb_key": "ATM_WITHDRAWAL", "expected_ids": ["AW-F04"], "split": "test", "style": "employee"}
+{"qid": "Q48", "query": "سمعت إن ليا ٤ سحبات ببلاش في الشهر من بنوك تانية، ده صح؟", "kb_key": "ATM_WITHDRAWAL", "expected_ids": ["AW-F03"], "split": "test", "style": "customer"}
+{"qid": "Q49", "query": "دخلت الباسورد غلط كذا مرة والكارت وقف، بعد كام محاولة بيتقفل؟", "kb_key": "CARD_PIN_ATTEMPTS", "expected_ids": ["PA-F01"], "split": "dev", "style": "customer"}
+{"qid": "Q50", "query": "لو افتكرت الرقم السري بعد ما تفكوا الحظر هحتاج أطلع رقم جديد؟", "kb_key": "CARD_PIN_ATTEMPTS", "expected_ids": ["PA-F04"], "split": "dev", "style": "customer"}
+{"qid": "Q51", "query": "الكارت محظور عشان في حركات مشبوهة، أفك الحظر على طول ولا أعمل إيه الأول؟", "kb_key": "CARD_PIN_ATTEMPTS", "expected_ids": ["PA-02"], "split": "dev", "style": "employee"}
+{"qid": "Q52", "query": "اتلخبطت في الـ OTP والـ CVV وأنا بشتري أونلاين والكارت وقف، يتفك إزاي؟", "kb_key": "CARD_PIN_ATTEMPTS", "expected_ids": ["PA-F02", "PA-01"], "split": "test", "style": "customer"}
+{"qid": "Q53", "query": "إيه السيستم اللي برفع منه البلوك لو الكارت وقف في المشتريات أو الأونلاين؟", "kb_key": "CARD_PIN_ATTEMPTS", "expected_ids": ["PA-01"], "split": "test", "style": "employee"}
+{"qid": "Q54", "query": "ناسي الباسورد خالص بعد ما الكارت اتقفل، أتصرف إزاي؟", "kb_key": "CARD_PIN_ATTEMPTS", "expected_ids": ["PA-03"], "split": "test", "style": "customer"}
+{"qid": "Q55", "query": "إيه الفرق بين المبلغ الكلي اللي عليا والحد الأدنى في الكريدت كارد؟", "kb_key": "CC_OUTSTANDING_BALANCE", "expected_ids": ["CB-F01"], "split": "dev", "style": "customer"}
+{"qid": "Q56", "query": "الرسالة اللي بتجيلي على الموبايل فيها المديونية كلها ولا الحد الأدنى بس؟", "kb_key": "CC_OUTSTANDING_BALANCE", "expected_ids": ["CB-F02"], "split": "dev", "style": "customer"}
+{"qid": "Q57", "query": "قسطت معاملة بالكريدت كارد، ده بيأثر إزاي على المديونية اللي بتظهرلي؟", "kb_key": "CC_OUTSTANDING_BALANCE", "expected_ids": ["CB-F03"], "split": "dev", "style": "customer"}
+{"qid": "Q58", "query": "لو اتأخرت عن سداد الكريدت كارد الغرامة والفائدة الشهرية كام؟", "kb_key": "CC_OUTSTANDING_BALANCE", "expected_ids": ["CB-F04"], "split": "test", "style": "customer"}
+{"qid": "Q59", "query": "العميل شايف حركة شراء معملهاش على الكريدت كارد، أسجلها إزاي والرد بياخد كام يوم؟", "kb_key": "CC_OUTSTANDING_BALANCE", "expected_ids": ["CB-01", "CB-F05"], "split": "test", "style": "employee"}
+{"qid": "Q60", "query": "دورة كشف حساب الكريدت كارد بتبدأ وتقفل يوم كام؟", "kb_key": "CC_OUTSTANDING_BALANCE", "expected_ids": ["CB-F06"], "split": "test", "style": "customer"}
+{"qid": "Q61", "query": "ممكن تشرحلي الفرق بين تاريخ صدور الكشف وآخر يوم للسداد؟", "kb_key": "CC_PAYMENT_DUE_DATE", "expected_ids": ["CD-F01"], "split": "dev", "style": "customer"}
+{"qid": "Q62", "query": "أدفع مديونية الكريدت كارد بإنستا باي ولا لازم أروح فرع؟", "kb_key": "CC_PAYMENT_DUE_DATE", "expected_ids": ["CD-F04"], "split": "dev", "style": "customer"}
+{"qid": "Q63", "query": "إمتى ميتحسبش عليا فوائد على المشتريات في فترة السماح؟", "kb_key": "CC_PAYMENT_DUE_DATE", "expected_ids": ["CD-F05"], "split": "dev", "style": "customer"}
+{"qid": "Q64", "query": "أقل مبلغ مسموح أدفعه كل شهر في الكريدت كارد كام في المية؟", "kb_key": "CC_PAYMENT_DUE_DATE", "expected_ids": ["CD-F06"], "split": "test", "style": "customer"}
+{"qid": "Q65", "query": "كشف الحساب اللي بيجي ورقي على البيت بكام، والإيميل مجاني؟", "kb_key": "CC_PAYMENT_DUE_DATE", "expected_ids": ["CD-F03"], "split": "test", "style": "customer"}
+{"qid": "Q66", "query": "كشف الكريدت كارد المضمون بشهادة بيصدر يوم كام والسداد قبل يوم كام؟", "kb_key": "CC_PAYMENT_DUE_DATE", "expected_ids": ["CD-F02"], "split": "test", "style": "customer"}
+{"qid": "Q67", "query": "عايز أفتح حساب عندكم، إيه الأنواع المتاحة وإيه الفرق بين الجاري والتوفير؟", "kb_key": "ACCOUNT_OPENING", "expected_ids": ["AO-F01", "AO-F02"], "split": "dev", "style": "customer"}
+{"qid": "Q68", "query": "أقل مبلغ أفتح بيه حساب كام ولو قل بعد كده بتخصموا كام؟", "kb_key": "ACCOUNT_OPENING", "expected_ids": ["AO-F03"], "split": "dev", "style": "customer"}
+{"qid": "Q69", "query": "إيه الورق اللي أجيبه معايا عشان أفتح حساب جديد؟", "kb_key": "ACCOUNT_OPENING", "expected_ids": ["AO-F04"], "split": "dev", "style": "customer"}
+{"qid": "Q70", "query": "مصاريف فتح الحساب والمصاريف الإدارية كل ٣ شهور كام؟", "kb_key": "ACCOUNT_OPENING", "expected_ids": ["AO-F05"], "split": "test", "style": "customer"}
+{"qid": "Q71", "query": "ابني عنده ١٦ سنة، ينفع يفتح حساب لنفسه من غير ولي أمر؟", "kb_key": "ACCOUNT_OPENING", "expected_ids": ["AO-F06"], "split": "test", "style": "customer"}
+{"qid": "Q72", "query": "العميل بيسأل عن الفائدة على حساب التوفير والسن المطلوب لحساب ابدأ", "kb_key": "ACCOUNT_OPENING", "expected_ids": ["AO-F02", "AO-F06"], "split": "test", "style": "employee"}
+{"qid": "Q73", "query": "سحبت من الماكينة والفلوس مطلعتش بس اتخصمت مني، أعمل إيه؟", "kb_key": "ATM_CASH_NOT_DISPENSED", "expected_ids": ["CN-01", "CN-02"], "split": "dev", "style": "customer"}
+{"qid": "Q74", "query": "إيه البيانات الخمسة اللي لازم أخدها من العميل عشان أسجل شكوى ماكينة مطلعتش فلوس؟", "kb_key": "ATM_CASH_NOT_DISPENSED", "expected_ids": ["CN-01"], "split": "dev", "style": "employee"}
+{"qid": "Q75", "query": "لو العملية لسه معلقة هولد الفلوس بترجع لوحدها بعد كام يوم؟", "kb_key": "ATM_CASH_NOT_DISPENSED", "expected_ids": ["CN-02", "CN-F02"], "split": "dev", "style": "customer"}
+{"qid": "Q76", "query": "لو الماكينة تبع بنك تاني واتخصم مني مبلغ، التسوية بتاخد وقت قد إيه؟", "kb_key": "ATM_CASH_NOT_DISPENSED", "expected_ids": ["CN-F01"], "split": "test", "style": "customer"}
+{"qid": "Q77", "query": "نتيجة جرد الماكينة طلعت والعميل مش مقتنع وبيعترض عليها، أعمل إيه؟", "kb_key": "ATM_CASH_NOT_DISPENSED", "expected_ids": ["CN-03"], "split": "test", "style": "employee"}
+{"qid": "Q78", "query": "لو الماكينة تبعكم إنتوا، الفلوس بترجع بعد كام يوم عمل من الجرد؟", "kb_key": "ATM_CASH_NOT_DISPENSED", "expected_ids": ["CN-F01"], "split": "test", "style": "customer"}
+{"qid": "Q79", "query": "عملت إيداع نقدي في الماكينة والفلوس مسمعتش في رصيدي، أتصرف إزاي؟", "kb_key": "ATM_DEPOSIT_NOT_REFLECTED", "expected_ids": ["DN-01", "DN-02"], "split": "dev", "style": "customer"}
+{"qid": "Q80", "query": "أنا رميت الوصل بتاع الإيداع، هل لازم يكون معايا عشان أفتح شكوى؟", "kb_key": "ATM_DEPOSIT_NOT_REFLECTED", "expected_ids": ["DN-F01"], "split": "dev", "style": "customer"}
+{"qid": "Q81", "query": "إيه التفاصيل اللي بسجلها في شكوى إيداع مظهرش في الحساب؟", "kb_key": "ATM_DEPOSIT_NOT_REFLECTED", "expected_ids": ["DN-02"], "split": "dev", "style": "employee"}
+{"qid": "Q82", "query": "الشكوى بتاعة الإيداع بتاخد كام يوم عمل عشان الجرد والفلوس تنزل؟", "kb_key": "ATM_DEPOSIT_NOT_REFLECTED", "expected_ids": ["DN-F02", "DN-F03"], "split": "test", "style": "customer"}
+{"qid": "Q83", "query": "عدت المدة المقررة والفلوس لسه منزلتش في حساب العميل، أصعد الشكوى لمين؟", "kb_key": "ATM_DEPOSIT_NOT_REFLECTED", "expected_ids": ["DN-03"], "split": "test", "style": "employee"}
+{"qid": "Q84", "query": "لو الإيداع باين على السيستم عندكم إنه معلق، الفلوس هترد إمتى؟", "kb_key": "ATM_DEPOSIT_NOT_REFLECTED", "expected_ids": ["DN-01", "DN-F02"], "split": "test", "style": "customer"}

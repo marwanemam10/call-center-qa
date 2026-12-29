@@ -1,0 +1,741 @@
+{
+  "$defs": {
+    "Call": {
+      "description": "Loaded and validated diarized call.",
+      "properties": {
+        "audio_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Path"
+        },
+        "duration": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration"
+        },
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/CallTurn"
+          },
+          "title": "Turns",
+          "type": "array"
+        },
+        "employee_speaker": {
+          "title": "Employee Speaker",
+          "type": "string"
+        },
+        "role_rule": {
+          "title": "Role Rule",
+          "type": "string"
+        },
+        "role_source": {
+          "default": "bank_name_rule",
+          "enum": [
+            "from_diarization",
+            "bank_name_rule"
+          ],
+          "title": "Role Source",
+          "type": "string"
+        },
+        "provided_kb_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provided Kb Key"
+        },
+        "provided_category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provided Category"
+        },
+        "provided_subcategory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provided Subcategory"
+        },
+        "provided_subcategory_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provided Subcategory Id"
+        },
+        "category_source": {
+          "default": "guessed",
+          "enum": [
+            "from_ticket",
+            "guessed"
+          ],
+          "title": "Category Source",
+          "type": "string"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "turns",
+        "employee_speaker",
+        "role_rule"
+      ],
+      "title": "Call",
+      "type": "object"
+    },
+    "CallTurn": {
+      "description": "Single speaker turn in a diarized call.",
+      "properties": {
+        "turn_index": {
+          "title": "Turn Index",
+          "type": "integer"
+        },
+        "speaker": {
+          "title": "Speaker",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "employee",
+            "customer"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "turn_index",
+        "speaker",
+        "role",
+        "start",
+        "end",
+        "text"
+      ],
+      "title": "CallTurn",
+      "type": "object"
+    },
+    "CategoryGuess": {
+      "description": "Ranked category candidate from unfiltered KB search.",
+      "properties": {
+        "kb_key": {
+          "title": "Kb Key",
+          "type": "string"
+        },
+        "name_ar": {
+          "title": "Name Ar",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "top_chunk_id": {
+          "title": "Top Chunk Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kb_key",
+        "name_ar",
+        "score",
+        "top_chunk_id"
+      ],
+      "title": "CategoryGuess",
+      "type": "object"
+    },
+    "CategoryGuessResult": {
+      "description": "Primary (first 2 customer turns) and secondary (all customer turns) category guesses.",
+      "properties": {
+        "first_two_turns": {
+          "items": {
+            "$ref": "#/$defs/CategoryGuess"
+          },
+          "title": "First Two Turns",
+          "type": "array"
+        },
+        "all_turns": {
+          "items": {
+            "$ref": "#/$defs/CategoryGuess"
+          },
+          "title": "All Turns",
+          "type": "array"
+        }
+      },
+      "required": [
+        "first_two_turns",
+        "all_turns"
+      ],
+      "title": "CategoryGuessResult",
+      "type": "object"
+    },
+    "ChecklistEvidence": {
+      "description": "Top-N similar employee turns + sub-item matches for a checklist step/forbidden item.",
+      "properties": {
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "group": {
+          "title": "Group",
+          "type": "string"
+        },
+        "disclaimer": {
+          "default": "جمل مشابهة، وليست حكماً نهائياً (Similar sentences, not a verdict)",
+          "title": "Disclaimer",
+          "type": "string"
+        },
+        "matches": {
+          "items": {
+            "$ref": "#/$defs/EvidenceMatch"
+          },
+          "title": "Matches",
+          "type": "array"
+        },
+        "sub_item_matches": {
+          "items": {
+            "$ref": "#/$defs/SubItemEvidence"
+          },
+          "title": "Sub Item Matches",
+          "type": "array"
+        },
+        "evidence_union": {
+          "items": {
+            "$ref": "#/$defs/EvidenceMatch"
+          },
+          "title": "Evidence Union",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "group"
+      ],
+      "title": "ChecklistEvidence",
+      "type": "object"
+    },
+    "ChecklistItem": {
+      "description": "Single deterministic checklist item derived from a verified KB item.",
+      "properties": {
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "group": {
+          "enum": [
+            "global_step",
+            "category_step",
+            "fact",
+            "forbidden",
+            "override"
+          ],
+          "title": "Group",
+          "type": "string"
+        },
+        "answer_type": {
+          "enum": [
+            "step",
+            "fact",
+            "forbidden"
+          ],
+          "title": "Answer Type",
+          "type": "string"
+        },
+        "allowed_statuses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Statuses",
+          "type": "array"
+        },
+        "compliant_status": {
+          "title": "Compliant Status",
+          "type": "string"
+        },
+        "fixed_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fixed Status"
+        },
+        "question_ar": {
+          "title": "Question Ar",
+          "type": "string"
+        },
+        "source_text_ar": {
+          "title": "Source Text Ar",
+          "type": "string"
+        },
+        "condition_ar": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Condition Ar"
+        },
+        "severity": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Severity"
+        },
+        "mandatory": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mandatory"
+        },
+        "applies_when": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Applies When"
+        },
+        "order": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Order"
+        },
+        "order_matters": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Order Matters"
+        },
+        "sub_items": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sub Items",
+          "type": "array"
+        },
+        "alternatives": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Alternatives",
+          "type": "array"
+        },
+        "override_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Override Note"
+        },
+        "exception_notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Exception Notes",
+          "type": "array"
+        },
+        "not_applicable_for_category": {
+          "default": false,
+          "title": "Not Applicable For Category",
+          "type": "boolean"
+        },
+        "note_ar": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note Ar"
+        },
+        "cross_category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cross Category"
+        }
+      },
+      "required": [
+        "item_id",
+        "group",
+        "answer_type",
+        "allowed_statuses",
+        "compliant_status",
+        "question_ar",
+        "source_text_ar"
+      ],
+      "title": "ChecklistItem",
+      "type": "object"
+    },
+    "EvidenceMatch": {
+      "description": "Single employee turn matched by best word-window cosine similarity.",
+      "properties": {
+        "turn_index": {
+          "title": "Turn Index",
+          "type": "integer"
+        },
+        "speaker": {
+          "title": "Speaker",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "matched_window": {
+          "title": "Matched Window",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "turn_index",
+        "speaker",
+        "start",
+        "end",
+        "text",
+        "matched_window",
+        "score"
+      ],
+      "title": "EvidenceMatch",
+      "type": "object"
+    },
+    "FactMatch": {
+      "description": "Single KB fact matched to an employee turn via best word window.",
+      "properties": {
+        "chunk_id": {
+          "title": "Chunk Id",
+          "type": "string"
+        },
+        "item_id": {
+          "title": "Item Id",
+          "type": "string"
+        },
+        "kb_key": {
+          "title": "Kb Key",
+          "type": "string"
+        },
+        "name_ar": {
+          "title": "Name Ar",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "matched_window": {
+          "title": "Matched Window",
+          "type": "string"
+        },
+        "score": {
+          "title": "Score",
+          "type": "number"
+        },
+        "cross_category": {
+          "default": false,
+          "title": "Cross Category",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "chunk_id",
+        "item_id",
+        "kb_key",
+        "name_ar",
+        "text",
+        "matched_window",
+        "score"
+      ],
+      "title": "FactMatch",
+      "type": "object"
+    },
+    "SubItemEvidence": {
+      "description": "Top-1 matched employee turn for a single checklist sub-item.",
+      "properties": {
+        "sub_item_text": {
+          "title": "Sub Item Text",
+          "type": "string"
+        },
+        "match": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EvidenceMatch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "sub_item_text"
+      ],
+      "title": "SubItemEvidence",
+      "type": "object"
+    },
+    "TurnFacts": {
+      "description": "Top-N KB facts matched for one employee turn.",
+      "properties": {
+        "turn_index": {
+          "title": "Turn Index",
+          "type": "integer"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        },
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "matches": {
+          "items": {
+            "$ref": "#/$defs/FactMatch"
+          },
+          "title": "Matches",
+          "type": "array"
+        }
+      },
+      "required": [
+        "turn_index",
+        "start",
+        "end",
+        "text"
+      ],
+      "title": "TurnFacts",
+      "type": "object"
+    }
+  },
+  "description": "Exact structured input passed to Agent 1 (no evaluation fields).",
+  "properties": {
+    "kb_version": {
+      "title": "Kb Version",
+      "type": "string"
+    },
+    "model": {
+      "title": "Model",
+      "type": "string"
+    },
+    "backend": {
+      "title": "Backend",
+      "type": "string"
+    },
+    "window_size": {
+      "title": "Window Size",
+      "type": "integer"
+    },
+    "window_stride": {
+      "title": "Window Stride",
+      "type": "integer"
+    },
+    "call": {
+      "$ref": "#/$defs/Call"
+    },
+    "kb_key": {
+      "title": "Kb Key",
+      "type": "string"
+    },
+    "category_source": {
+      "enum": [
+        "ticket_kb_key",
+        "ticket_subcategory",
+        "guessed_within_category",
+        "guessed"
+      ],
+      "title": "Category Source",
+      "type": "string"
+    },
+    "needs_review": {
+      "default": false,
+      "title": "Needs Review",
+      "type": "boolean"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
+    },
+    "category_guesses": {
+      "$ref": "#/$defs/CategoryGuessResult"
+    },
+    "category_check": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Category Check"
+    },
+    "checklist": {
+      "items": {
+        "$ref": "#/$defs/ChecklistItem"
+      },
+      "title": "Checklist",
+      "type": "array"
+    },
+    "checklist_prompt_text": {
+      "title": "Checklist Prompt Text",
+      "type": "string"
+    },
+    "evidence_candidates": {
+      "items": {
+        "$ref": "#/$defs/ChecklistEvidence"
+      },
+      "title": "Evidence Candidates",
+      "type": "array"
+    },
+    "fact_matches": {
+      "items": {
+        "$ref": "#/$defs/TurnFacts"
+      },
+      "title": "Fact Matches",
+      "type": "array"
+    }
+  },
+  "required": [
+    "kb_version",
+    "model",
+    "backend",
+    "window_size",
+    "window_stride",
+    "call",
+    "kb_key",
+    "category_source",
+    "category_guesses",
+    "checklist",
+    "checklist_prompt_text",
+    "evidence_candidates",
+    "fact_matches"
+  ],
+  "title": "AgentInput",
+  "type": "object"
+}
