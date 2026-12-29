@@ -241,6 +241,9 @@ asr_out.json
 .vscode/
 .DS_Store
 
+# seed data
+cli/
+
 # RAQEEB RAG
 !ai/rag/data/
 ai/rag/data/index/
