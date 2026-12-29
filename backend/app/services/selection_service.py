@@ -42,16 +42,16 @@ class SelectionService:
     def run_for_shift(self, shift_id: int, seed: int | None = None) -> SelectionRunRead:
         shift = self.repo.get_shift(shift_id)
         if shift is None:
-            raise NotFoundError(f"Shift {shift_id} does not exist.", code="shift_not_found")
+            raise NotFoundError(f"Shift {shift_id} does not exist.", code="SHIFT_NOT_FOUND")
         if shift.end_at > utc_now():
             raise ValidationError(
                 "Selection can only run after the shift has closed.",
-                code="shift_not_closed",
+                code="SHIFT_NOT_CLOSED",
             )
         if self.repo.find_blocking_run(shift_id) is not None:
             raise ConflictError(
                 f"Selection already ran for shift {shift_id}.",
-                code="selection_already_run",
+                code="SELECTION_ALREADY_RUN",
             )
 
         seed = seed if seed is not None else secrets.randbelow(2**31)
@@ -100,7 +100,7 @@ class SelectionService:
         found = self.repo.get_run_with_count(run_id)
         if found is None:
             raise NotFoundError(
-                f"Selection run {run_id} does not exist.", code="selection_run_not_found"
+                f"Selection run {run_id} does not exist.", code="SELECTION_RUN_NOT_FOUND"
             )
         return to_run_read(*found)
 

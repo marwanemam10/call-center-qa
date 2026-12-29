@@ -1,6 +1,17 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class TicketCreate(BaseModel):
+    """Register a ticket (service key). A call needs its ticket first."""
+
+    subcategory_id: int
+    is_complaint: bool = False
+    description: str = ""
+    resolution_status: str = Field(
+        default="open", description="open, resolved or escalated"
+    )
 
 
 class TicketRead(BaseModel):

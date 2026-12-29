@@ -5,7 +5,7 @@ class AppError(Exception):
     """Base class for all expected (handled) errors."""
 
     status_code: int = 500
-    code: str = "internal_error"
+    code: str = "INTERNAL_ERROR"
     default_message: str = "Something went wrong."
     headers: dict[str, str] | None = None
 
@@ -18,20 +18,20 @@ class AppError(Exception):
     ) -> None:
         self.message = message or self.default_message
         if code is not None:
-            self.code = code  # per-instance override, e.g. "call_not_found"
+            self.code = code.upper()  # per-instance override, e.g. "CALL_NOT_FOUND"
         self.details = details
         super().__init__(self.message)
 
 
 class NotFoundError(AppError):
     status_code = 404
-    code = "not_found"
+    code = "NOT_FOUND"
     default_message = "Resource not found."
 
 
 class ConflictError(AppError):
     status_code = 409
-    code = "conflict"
+    code = "CONFLICT"
     default_message = "The request conflicts with the current state of the resource."
 
 
@@ -39,18 +39,24 @@ class ValidationError(AppError):
     """Business-rule validation failure (not request-shape validation)."""
 
     status_code = 422
-    code = "validation_error"
+    code = "VALIDATION_ERROR"
     default_message = "The request is invalid."
 
 
 class UnauthorizedError(AppError):
     status_code = 401
-    code = "unauthorized"
+    code = "UNAUTHORIZED"
     default_message = "Authentication is required."
     headers = {"WWW-Authenticate": "Bearer"}
 
 
 class ForbiddenError(AppError):
     status_code = 403
-    code = "forbidden"
+    code = "FORBIDDEN"
     default_message = "You do not have permission to perform this action."
+
+
+class ServiceUnavailableError(AppError):
+    status_code = 503
+    code = "SERVICE_UNAVAILABLE"
+    default_message = "A required service is unavailable."

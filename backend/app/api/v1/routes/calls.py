@@ -3,7 +3,13 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import Pagination, get_db, get_pagination, require_supervisor
+from app.api.deps import (
+    Pagination,
+    get_db,
+    get_pagination,
+    require_service_key,
+    require_supervisor,
+)
 from app.integrations.storage import get_audio_storage
 from app.integrations.storage.base import AudioStorage
 from app.schemas.call import AudioUrlResponse, CallCreate, CallRead
@@ -14,7 +20,6 @@ from app.services.call_service import CallService
 router = APIRouter(
     prefix="/calls",
     tags=["calls"],
-    dependencies=[Depends(require_supervisor)],
     responses=COMMON_ERROR_RESPONSES,
 )
 
@@ -26,7 +31,7 @@ def get_call_service(
     return CallService(db, storage)
 
 
-@router.get("", response_model=Page[CallRead])
+@router.get("", response_model=Page[CallRead], dependencies=[Depends(require_supervisor)])
 def list_calls(
     agent_id: int | None = Query(None),
     shift_id: int | None = Query(None),
@@ -51,7 +56,12 @@ def list_calls(
     )
 
 
-@router.post("", response_model=CallRead, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    response_model=CallRead,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_service_key)],
+)
 def register_call(
     payload: CallCreate,
     service: CallService = Depends(get_call_service),
@@ -60,12 +70,16 @@ def register_call(
     return service.create_call(payload)
 
 
-@router.get("/{call_id}", response_model=CallRead)
+@router.get("/{call_id}", response_model=CallRead, dependencies=[Depends(require_supervisor)])
 def get_call(call_id: int, service: CallService = Depends(get_call_service)):
     return service.get_call(call_id)
 
 
-@router.get("/{call_id}/audio-url", response_model=AudioUrlResponse)
+@router.get(
+    "/{call_id}/audio-url",
+    response_model=AudioUrlResponse,
+    dependencies=[Depends(require_supervisor)],
+)
 def get_call_audio_url(
     call_id: int, service: CallService = Depends(get_call_service)
 ):
@@ -73,7 +87,11 @@ def get_call_audio_url(
     return service.get_audio_url(call_id)
 
 
-@router.get("/{call_id}/transcript", response_model=TranscriptRead)
+@router.get(
+    "/{call_id}/transcript",
+    response_model=TranscriptRead,
+    dependencies=[Depends(require_supervisor)],
+)
 def get_call_transcript(
     call_id: int, service: CallService = Depends(get_call_service)
 ):

@@ -52,7 +52,7 @@ class CallService:
     def _get_call_or_404(self, call_id: int) -> Call:
         call = self.calls.get(call_id)
         if call is None:
-            raise NotFoundError(f"Call {call_id} does not exist.", code="call_not_found")
+            raise NotFoundError(f"Call {call_id} does not exist.", code="CALL_NOT_FOUND")
         return call
 
     # ---- reads -----------------------------------------------------------
@@ -70,7 +70,7 @@ class CallService:
     ) -> Page[CallRead]:
         if date_from and date_to and date_from > date_to:
             raise ValidationError(
-                "date_from must be on or before date_to.", code="invalid_date_range"
+                "date_from must be on or before date_to.", code="INVALID_DATE_RANGE"
             )
         items, total = self.calls.list(
             agent_id=agent_id,
@@ -95,7 +95,7 @@ class CallService:
         if not self.storage.exists(call.storage_uri):
             raise NotFoundError(
                 f"Recording for call {call_id} was not found in storage.",
-                code="audio_not_found",
+                code="AUDIO_NOT_FOUND",
             )
         expires = settings.AUDIO_URL_EXPIRES_SECONDS
         return AudioUrlResponse(
@@ -108,7 +108,7 @@ class CallService:
         transcript = self.transcripts.get_by_call_id(call_id)
         if transcript is None:
             raise NotFoundError(
-                f"Call {call_id} has no transcript yet.", code="transcript_not_found"
+                f"Call {call_id} has no transcript yet.", code="TRANSCRIPT_NOT_FOUND"
             )
         return TranscriptRead.model_validate(transcript)
 
@@ -117,32 +117,32 @@ class CallService:
         agent = self.calls.get_user(payload.agent_id)
         if agent is None:
             raise NotFoundError(
-                f"User {payload.agent_id} does not exist.", code="agent_not_found"
+                f"User {payload.agent_id} does not exist.", code="AGENT_NOT_FOUND"
             )
         if enum_str(agent.role) != "agent":
-            raise ValidationError("The user is not an agent.", code="user_not_agent")
+            raise ValidationError("The user is not an agent.", code="USER_NOT_AGENT")
         if not agent.is_active:
-            raise ValidationError("The agent is inactive.", code="agent_inactive")
+            raise ValidationError("The agent is inactive.", code="AGENT_INACTIVE")
 
         if self.tickets.get(payload.ticket_id) is None:
             raise NotFoundError(
-                f"Ticket {payload.ticket_id} does not exist.", code="ticket_not_found"
+                f"Ticket {payload.ticket_id} does not exist.", code="TICKET_NOT_FOUND"
             )
 
         if self.calls.storage_uri_exists(payload.storage_uri):
             raise ConflictError(
                 "A call with this recording is already registered.",
-                code="call_already_registered",
+                code="CALL_ALREADY_REGISTERED",
             )
         if not self.storage.exists(payload.storage_uri):
             raise ValidationError(
-                "The recording was not found in storage.", code="audio_not_found"
+                "The recording was not found in storage.", code="AUDIO_NOT_FOUND"
             )
 
         shift = self.calls.find_shift_containing(payload.started_at)
         if shift is None:
             raise ValidationError(
-                "No shift covers the call's start time.", code="no_shift_for_call"
+                "No shift covers the call's start time.", code="NO_SHIFT_FOR_CALL"
             )
 
         call = Call(

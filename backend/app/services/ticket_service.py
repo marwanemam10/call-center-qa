@@ -1,11 +1,13 @@
 from sqlalchemy.orm import Session
 
 from app.api.deps import Pagination
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, ValidationError
 from app.models.ticket import Ticket
 from app.repositories.ticket_repository import TicketRepository
 from app.schemas.common import Page
-from app.schemas.ticket import TicketRead
+from app.schemas.ticket import TicketCreate, TicketRead
+
+RESOLUTION_STATUSES = frozenset({"open", "resolved", "escalated"})
 
 
 def enum_str(value) -> str:
@@ -61,6 +63,28 @@ class TicketService:
         ticket = self.repo.get(ticket_id)
         if ticket is None:
             raise NotFoundError(
-                f"Ticket {ticket_id} does not exist.", code="ticket_not_found"
+                f"Ticket {ticket_id} does not exist.", code="TICKET_NOT_FOUND"
             )
+        return to_ticket_read(ticket)
+
+    def create_ticket(self, payload: TicketCreate) -> TicketRead:
+        if payload.resolution_status not in RESOLUTION_STATUSES:
+            raise ValidationError(
+                "Invalid resolution_status.",
+                details={"allowed": sorted(RESOLUTION_STATUSES)},
+            )
+        if self.repo.get_subcategory(payload.subcategory_id) is None:
+            raise NotFoundError(
+                f"Subcategory {payload.subcategory_id} does not exist.",
+                code="SUBCATEGORY_NOT_FOUND",
+            )
+        ticket = Ticket(
+            subcategory_id=payload.subcategory_id,
+            is_complaint=payload.is_complaint,
+            description=payload.description,
+            resolution_status=payload.resolution_status,
+        )
+        self.repo.add(ticket)
+        self.db.commit()
+        self.db.refresh(ticket)
         return to_ticket_read(ticket)

@@ -18,6 +18,17 @@ class TicketRepository:
         stmt = select(Ticket).options(_with_category()).where(Ticket.id == ticket_id)
         return self.db.scalars(stmt).first()
 
+    def get_subcategory(self, subcategory_id: int) -> TicketSubcategory | None:
+        stmt = (
+            select(TicketSubcategory)
+            .options(joinedload(TicketSubcategory.category))
+            .where(TicketSubcategory.id == subcategory_id)
+        )
+        return self.db.scalars(stmt).first()
+
+    def add(self, ticket: Ticket) -> None:
+        self.db.add(ticket)
+
     def list(
         self,
         *,

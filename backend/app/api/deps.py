@@ -2,8 +2,8 @@
 
 Usage in a route:
 
-    @router.get("", response_model=Page[CallRead])
-    def list_calls(
+    @router.get("", response_model=Page[UserRead])
+    def list_users(
         db: Session = Depends(get_db),
         pagination: Pagination = Depends(get_pagination),
         user: User = Depends(require_supervisor),
@@ -12,11 +12,13 @@ Usage in a route:
 
 from dataclasses import dataclass
 
-from fastapi import Depends, Query
-from sqlalchemy import select
+from fastapi import Depends, Header, Query
+from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.errors import ForbiddenError, UnauthorizedError
+from app.core.security import decode_access_token, verify_service_key
 from app.db.session import get_db
 from app.models.user import User
 
@@ -26,10 +28,13 @@ __all__ = [
     "get_pagination",
     "get_current_user",
     "require_supervisor",
+    "require_service_key",
 ]
 
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=False)
 
 
 # --------------------------------------------------------------------------
@@ -59,38 +64,33 @@ def get_pagination(
 
 
 # --------------------------------------------------------------------------
-# Auth  (STUB: replace get_current_user when the real JWT auth is merged)
+# Auth
 # --------------------------------------------------------------------------
-def get_current_user(db: Session = Depends(get_db)) -> User:
-    """TEMPORARY STUB.
-
-    Returns the first active supervisor so routes can be built and tested
-    before real authentication exists. Seed at least one supervisor first.
-
-    TODO: replace the body with JWT validation (decode access token, load the
-    user, raise UnauthorizedError if invalid). Keep the signature so no route
-    has to change.
-
-    NOTE: if `User.role` is a SQLAlchemy Enum column, compare with your enum
-    member (e.g. UserRole.SUPERVISOR) instead of the plain string below.
-    """
-    user = db.scalars(
-        select(User)
-        .where(User.role == "supervisor", User.is_active.is_(True))
-        .order_by(User.id)
-        .limit(1)
-    ).first()
-    if user is None:
-        raise UnauthorizedError(
-            "No active supervisor found. Run the seed script first.",
-            code="no_supervisor_seeded",
-        )
+def get_current_user(
+    token: str | None = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    """Validate the Bearer JWT and load the active user."""
+    if not token:
+        raise UnauthorizedError("Authentication is required.")
+    user_id = decode_access_token(token)
+    user = db.get(User, user_id)
+    if user is None or not user.is_active:
+        raise UnauthorizedError("User not found or inactive.")
     return user
 
 
 def require_supervisor(user: User = Depends(get_current_user)) -> User:
-    """Allow only supervisors (the only role in v1)."""
+    """Allow only supervisors (the only interactive role in v1)."""
     role = getattr(user.role, "value", user.role)
     if str(role) != "supervisor":
-        raise ForbiddenError("Supervisor role required.", code="supervisor_required")
+        raise ForbiddenError("Supervisor role required.")
     return user
+
+
+def require_service_key(
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+) -> None:
+    """Protect ingestion endpoints with the service key from the environment."""
+    if not verify_service_key(x_api_key):
+        raise UnauthorizedError("Invalid or missing service API key.")

@@ -1,6 +1,5 @@
 """Schemas shared by every endpoint."""
 
-import math
 from collections.abc import Sequence
 from typing import Any, Generic, TypeVar
 
@@ -10,9 +9,10 @@ T = TypeVar("T")
 
 
 class ErrorBody(BaseModel):
-    code: str = Field(examples=["call_not_found"])
+    code: str = Field(examples=["NOT_FOUND"])
     message: str = Field(examples=["Call 42 does not exist"])
     details: Any | None = None
+    request_id: str = Field(examples=["9c1f2a7e-..."])
 
 
 class ErrorResponse(BaseModel):
@@ -28,7 +28,6 @@ class Page(BaseModel, Generic[T]):
     total: int = Field(ge=0, description="Total rows matching the filters")
     page: int = Field(ge=1)
     page_size: int = Field(ge=1)
-    pages: int = Field(ge=0, description="Total number of pages")
 
     @classmethod
     def create(
@@ -39,7 +38,6 @@ class Page(BaseModel, Generic[T]):
             total=total,
             page=page,
             page_size=page_size,
-            pages=math.ceil(total / page_size) if total else 0,
         )
 
 

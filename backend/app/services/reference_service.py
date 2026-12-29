@@ -33,7 +33,7 @@ class ReferenceService:
         """Shifts whose start falls between two business dates (inclusive)."""
         if date_from and date_to and date_from > date_to:
             raise ValidationError(
-                "date_from must be on or before date_to.", code="invalid_date_range"
+                "date_from must be on or before date_to.", code="INVALID_DATE_RANGE"
             )
 
         tz = get_business_tz()
