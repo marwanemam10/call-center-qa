@@ -4,12 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ai.audio.diarization import (
-    ASROutput,
-    WordTimestamp,
-    align_words_with_diarization,
-    run_diarization_and_alignment,
-)
+from ai.audio.diarization import align_words_with_diarization
+from ai.audio.schemas import ASROutput, WordTimestamp
 
 
 def _make_asr(words: list[tuple[str, float, float]]) -> ASROutput:
@@ -173,22 +169,3 @@ def test_unsorted_inputs_produce_deterministic_word_conserving_output() -> None:
     assert [s.text for s in result.segments] == ["أ ب", "ج"]
     assert [s.speaker for s in result.segments] == ["speaker_0", "speaker_1"]
     assert _count_output_words(result.segments) == len(asr_dict["words"])
-
-
-def test_orchestrator_calls_diarizer_and_aligns(monkeypatch: Any) -> None:
-    asr = _make_asr([("السلام", 0.5, 1.0), ("عليكم", 2.0, 2.5)])
-    seen_paths: list[str] = []
-
-    def _fake_diarize(audio_path: str) -> list[dict[str, Any]]:
-        seen_paths.append(audio_path)
-        return [
-            {"start": 0.0, "end": 1.5, "speaker": "speaker_0"},
-            {"start": 1.8, "end": 3.0, "speaker": "speaker_1"},
-        ]
-
-    monkeypatch.setattr("ai.audio.diarization.pipeline.run_diarization", _fake_diarize)
-
-    result = run_diarization_and_alignment("dummy.wav", asr)
-    assert seen_paths == ["dummy.wav"]
-    assert [s.speaker for s in result.segments] == ["speaker_0", "speaker_1"]
-    assert [s.text for s in result.segments] == ["السلام", "عليكم"]

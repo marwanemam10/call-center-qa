@@ -1,14 +1,20 @@
+import os
 import time
 from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
 
 from ai.agents.models.audio_agents.asr_models import PROVIDERS
+from ai.audio.schemas import ASROutput, CohereTranscriptionResult, PreparedAudio, WordTimestamp
 
-from .schemas import CohereTranscriptionResult, PreparedAudio, WordTimestamp
+from .preprocessing import prepare_audio_for_cohere, validate_audio_file
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 PROMPTS_DIR = PROJECT_ROOT / "ai" / "agents" / "prompts" / "audio_prompts"
+
+load_dotenv(PROJECT_ROOT / ".env", override=False)
+load_dotenv(PROJECT_ROOT / "backend" / ".env", override=False)
 
 
 def load_prompt(filename: str) -> str:
@@ -68,4 +74,38 @@ def transcribe_with_cohere(
         words=words,
         model=chosen_model,
         elapsed_seconds=elapsed,
+    )
+
+
+def run_asr_transcription(
+    audio_path: str | Path,
+    audio_id: str | int,
+    agent_id: str | int,
+    language: str = "ar",
+    cohere_model: str | None = None,
+    cohere_api_key: str | None = None,
+    timeout: float = 120.0,
+) -> ASROutput:
+    """Step 1 (ASR): transcribe audio with Cohere and return raw_text + word timestamps."""
+    path = validate_audio_file(audio_path)
+    resolved_cohere_key = cohere_api_key or os.getenv("COHERE_API_KEY")
+    if not resolved_cohere_key:
+        raise EnvironmentError("Missing COHERE_API_KEY in environment or backend/.env.")
+
+    cohere_audio = prepare_audio_for_cohere(path)
+    cohere_res = transcribe_with_cohere(
+        audio=cohere_audio,
+        api_key=resolved_cohere_key,
+        model=cohere_model,
+        language=language,
+        timeout=timeout,
+    )
+
+    return ASROutput(
+        audio_id=audio_id,
+        agent_id=agent_id,
+        duration=round(cohere_res.duration, 2) if cohere_res.duration is not None else None,
+        language=cohere_res.language,
+        raw_text=cohere_res.text,
+        words=cohere_res.words,
     )

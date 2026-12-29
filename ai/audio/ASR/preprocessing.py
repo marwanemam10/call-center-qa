@@ -7,7 +7,7 @@ from pathlib import Path
 import av
 import numpy as np
 
-from .schemas import PreparedAudio
+from ai.audio.schemas import PreparedAudio
 
 MIME_MAP: dict[str, str] = {
     ".mp3": "audio/mp3",

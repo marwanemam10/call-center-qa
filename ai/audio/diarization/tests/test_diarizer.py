@@ -26,6 +26,7 @@ def test_run_diarization_missing_api_key(
 ) -> None:
     wav = tmp_path / "call.wav"
     wav.write_bytes(b"RIFFtest")
+    monkeypatch.setattr(diarizer, "_load_env_file", lambda: None)
     monkeypatch.delenv("DEEPINFRA_API_KEY", raising=False)
 
     with pytest.raises(RuntimeError, match="DEEPINFRA_API_KEY"):
@@ -47,7 +48,7 @@ def test_run_diarization_missing_or_empty_file(
         run_diarization(str(empty))
 
 
-def test_run_diarization_success_preserves_labels_and_logs_status(
+def test_run_diarization_real_deepinfra_speaker_segments_shape(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
     tmp_path: Path,
@@ -64,11 +65,22 @@ def test_run_diarization_success_preserves_labels_and_logs_status(
         return _make_response(
             200,
             payload={
-                "segments": [
-                    {"start": 4.45, "end": 6.45, "speaker": "speaker_1"},
-                    {"start": 0.96, "end": 4.20, "speaker": "speaker_0"},
+                "text": "",
+                "segments": [],
+                "words": [],
+                "speaker_segments": [
+                    {
+                        "start": 5.190000057220459,
+                        "end": 6.309999942779541,
+                        "speaker": "speaker_1",
+                    },
+                    {
+                        "start": 0.0,
+                        "end": 2.8299999237060547,
+                        "speaker": "speaker_0",
+                    },
                 ],
-                "inference_status": {"runtime_ms": 1234, "cost": None},
+                "inference_status": {"runtime_ms": 545, "cost": None},
             },
         )
 
@@ -82,12 +94,35 @@ def test_run_diarization_success_preserves_labels_and_logs_status(
     assert list(captured["files"].keys()) == ["audio"]
     assert captured["timeout"] == 120.0
     assert turns == [
-        {"start": 0.96, "end": 4.20, "speaker": "speaker_0"},
-        {"start": 4.45, "end": 6.45, "speaker": "speaker_1"},
+        {"start": 0.0, "end": 2.83, "speaker": "speaker_0"},
+        {"start": 5.19, "end": 6.31, "speaker": "speaker_1"},
     ]
-    assert "runtime_ms=1234" in caplog.text
+    assert "runtime_ms=545" in caplog.text
     assert "cost=unknown" in caplog.text
     assert "super-secret-test-key" not in caplog.text
+
+
+def test_run_diarization_skips_empty_segments_fallback(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    wav = tmp_path / "call.wav"
+    wav.write_bytes(b"RIFFaudio")
+    monkeypatch.setenv("DEEPINFRA_API_KEY", "test-key")
+
+    def _fake_post(url: str, **kwargs: Any) -> httpx.Response:
+        _ = (url, kwargs)
+        return _make_response(
+            200,
+            payload={
+                "segments": [],
+                "diarization": [{"start": 1.234, "end": 2.567, "speaker": "speaker_0"}],
+            },
+        )
+
+    monkeypatch.setattr(diarizer.httpx, "post", _fake_post)
+    turns = run_diarization(str(wav))
+    assert turns == [{"start": 1.23, "end": 2.57, "speaker": "speaker_0"}]
 
 
 def test_run_diarization_retries_on_429_and_500(
@@ -104,7 +139,7 @@ def test_run_diarization_retries_on_429_and_500(
         _make_response(
             200,
             payload={
-                "segments": [{"start": 0.0, "end": 1.5, "speaker": "speaker_0"}],
+                "speaker_segments": [{"start": 0.0, "end": 1.5, "speaker": "speaker_0"}],
                 "inference_status": {"runtime_ms": 500, "cost": 0.002},
             },
         ),
@@ -126,6 +161,39 @@ def test_run_diarization_retries_on_429_and_500(
     assert call_count == 3
     assert sleeps == [0.5, 1.0]
     assert turns == [{"start": 0.0, "end": 1.5, "speaker": "speaker_0"}]
+
+
+def test_run_diarization_retries_on_transport_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    wav = tmp_path / "call.wav"
+    wav.write_bytes(b"RIFFaudio")
+    monkeypatch.setenv("DEEPINFRA_API_KEY", "test-key")
+
+    call_count = 0
+    sleeps: list[float] = []
+
+    def _fake_post(url: str, **kwargs: Any) -> httpx.Response:
+        nonlocal call_count
+        _ = (url, kwargs)
+        call_count += 1
+        if call_count == 1:
+            raise httpx.ConnectError("connection reset")
+        if call_count == 2:
+            raise httpx.ReadTimeout("read timed out")
+        return _make_response(
+            200,
+            payload={"speaker_segments": [{"start": 0.5, "end": 1.25, "speaker": "speaker_0"}]},
+        )
+
+    monkeypatch.setattr(diarizer.httpx, "post", _fake_post)
+    monkeypatch.setattr(diarizer.time, "sleep", sleeps.append)
+
+    turns = run_diarization(str(wav), backoff_s=0.25)
+    assert call_count == 3
+    assert sleeps == [0.25, 0.5]
+    assert turns == [{"start": 0.5, "end": 1.25, "speaker": "speaker_0"}]
 
 
 def test_run_diarization_does_not_retry_on_400(

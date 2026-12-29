@@ -1,23 +1,31 @@
 import base64
 import json
+import os
 import re
 import time
 from pathlib import Path
 from typing import Any
 
 import httpx
+from dotenv import load_dotenv
 
 from ai.agents.models.audio_agents.asr_models import PROVIDERS
-
-from .schemas import (
+from ai.audio.schemas import (
     AlignedSegment,
+    AlignedTranscript,
     CorrectionItem,
     JudgedSegment,
+    JudgedTranscript,
     JudgeResult,
     PreparedAudio,
     SpeakerRole,
 )
+
+from .preprocessing import prepare_audio_for_gemini, validate_audio_file
 from .transcription import PROJECT_ROOT, load_prompt
+
+load_dotenv(PROJECT_ROOT / ".env", override=False)
+load_dotenv(PROJECT_ROOT / "backend" / ".env", override=False)
 
 DEFAULT_REFERENCE_PATH = PROJECT_ROOT / "docs" / "Raqeeb Bank Critical STT Reference.txt"
 DEFAULT_JUDGE_MODEL = PROVIDERS["gemini_judge"]["default_model"]
@@ -171,3 +179,63 @@ def verify_aligned_transcript_with_judge(
         elapsed_seconds=elapsed,
         raw_response=raw_text,
     )
+
+
+def run_asr_judge(
+    audio_path: str | Path,
+    aligned_transcript: AlignedTranscript,
+    judge_model: str = DEFAULT_JUDGE_MODEL,
+    gemini_api_key: str | None = None,
+    timeout: float = 120.0,
+) -> JudgedTranscript:
+    """Step 3 (Judge): verify diarized segments against audio, map speakers, and fix STT errors."""
+    path = validate_audio_file(audio_path)
+    resolved_gemini_key = gemini_api_key or os.getenv("GEMINI_API_KEY")
+    if not resolved_gemini_key:
+        raise EnvironmentError("Missing GEMINI_API_KEY in environment or backend/.env.")
+
+    try:
+        gemini_audio = prepare_audio_for_gemini(path)
+        judge_res = verify_aligned_transcript_with_judge(
+            audio=gemini_audio,
+            aligned_segments=aligned_transcript.segments,
+            api_key=resolved_gemini_key,
+            model=judge_model,
+            timeout=timeout,
+        )
+        return JudgedTranscript(
+            audio_id=aligned_transcript.audio_id,
+            agent_id=aligned_transcript.agent_id,
+            duration=aligned_transcript.duration,
+            language=aligned_transcript.language,
+            speaker_map=judge_res.speaker_map,
+            segments=judge_res.segments,
+            corrections=judge_res.corrections,
+            needs_review=judge_res.needs_review,
+            review_reasons=judge_res.review_reasons,
+            judge_applied=True,
+            timings={"judge_seconds": round(judge_res.elapsed_seconds, 3)},
+        )
+    except Exception as exc:
+        fallback_segments = [
+            JudgedSegment(
+                start=round(seg.start, 2),
+                end=round(seg.end, 2),
+                speaker="unknown",
+                text=seg.text,
+            )
+            for seg in aligned_transcript.segments
+        ]
+        return JudgedTranscript(
+            audio_id=aligned_transcript.audio_id,
+            agent_id=aligned_transcript.agent_id,
+            duration=aligned_transcript.duration,
+            language=aligned_transcript.language,
+            speaker_map={},
+            segments=fallback_segments,
+            corrections=[],
+            needs_review=True,
+            review_reasons=[f"Judge verification failed: {exc}"],
+            judge_applied=False,
+            timings={},
+        )
