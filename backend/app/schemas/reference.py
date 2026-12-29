@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import time
 from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
@@ -26,8 +26,8 @@ class ShiftRead(BaseModel):
 
     id: int
     name: str
-    start_at: datetime
-    end_at: datetime
+    start_at: time
+    end_at: time
 
 
 class KpiRead(BaseModel):

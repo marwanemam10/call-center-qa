@@ -233,16 +233,18 @@ Expected `200`: plain JSON **array** (not paginated):
 
 ### 5.2 `GET /api/v1/shifts`
 
-Optional `date_from`, `date_to` (`YYYY-MM-DD`, business date of shift start, inclusive), plus pagination. Newest first.
+Shifts are daily recurring `time` windows (`TIME` columns in DB). Optional `date_from`, `date_to` (`YYYY-MM-DD`) are validated for order only (recurring windows are not filtered by date), plus pagination.
 
 Expected `200`:
 
 ```json
 {
   "items": [
-    {"id": 1, "name": "Morning", "start_at": "2026-12-13T08:00:00Z", "end_at": "2026-12-13T16:00:00Z"}
+    {"id": 1, "name": "Shift 1", "start_at": "08:00:00", "end_at": "16:00:00"},
+    {"id": 2, "name": "Shift 2", "start_at": "16:00:00", "end_at": "00:00:00"},
+    {"id": 3, "name": "Shift 3", "start_at": "00:00:00", "end_at": "08:00:00"}
   ],
-  "total": 1,
+  "total": 3,
   "page": 1,
   "page_size": 20
 }

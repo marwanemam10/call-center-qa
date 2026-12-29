@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from app.core.config import settings
@@ -23,6 +23,22 @@ def to_business_tz(dt: datetime) -> datetime:
 def get_business_date(dt: datetime) -> date:
     """Calculate business_date in Africa/Cairo from a UTC timestamp."""
     return to_business_tz(dt).date()
+
+
+def local_time_of(dt: datetime) -> time:
+    """Return the wall-clock time of `dt` in the business timezone."""
+    return to_business_tz(dt).time()
+
+
+def time_in_shift_window(start: time, end: time, moment: time) -> bool:
+    """True if `moment` (business-tz time of day) falls in a daily shift window.
+
+    Supports overnight windows where end < start (e.g. 16:00 -> 00:00 or 22:00 -> 06:00).
+    The end boundary is exclusive so adjacent shifts do not overlap.
+    """
+    if start < end:
+        return start <= moment < end
+    return moment >= start or moment < end
 
 
 def get_report_week_bounds(target_date: date) -> tuple[date, date]:

@@ -4,6 +4,7 @@ from datetime import date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.time import local_time_of, time_in_shift_window
 from app.models.call import Call
 from app.models.shift import Shift
 from app.models.ticket import Ticket, TicketSubcategory
@@ -75,8 +76,12 @@ class CallRepository:
         return self.db.get(User, user_id)
 
     def find_shift_containing(self, moment: datetime) -> Shift | None:
-        stmt = select(Shift).where(Shift.start_at <= moment, Shift.end_at > moment)
-        return self.db.scalars(stmt).first()
+        local_t = local_time_of(moment)
+        shifts = self.db.scalars(select(Shift).order_by(Shift.id)).all()
+        return next(
+            (s for s in shifts if time_in_shift_window(s.start_at, s.end_at, local_t)),
+            None,
+        )
 
     def storage_uri_exists(self, storage_uri: str) -> bool:
         stmt = select(func.count()).select_from(Call).where(Call.storage_uri == storage_uri)

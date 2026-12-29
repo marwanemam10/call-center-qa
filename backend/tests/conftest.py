@@ -9,6 +9,8 @@ os.environ.setdefault("LOCAL_STORAGE_DIR", "test_audio")
 os.environ.setdefault("LOCAL_STORAGE_BASE_URL", "http://localhost:8000/media")
 os.environ.setdefault("AUDIO_URL_EXPIRES_SECONDS", "900")
 
+from datetime import time
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
@@ -19,10 +21,16 @@ from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
+from app.models.shift import Shift
 from app.models.system import AppSetting
 from app.models.user import RefreshToken, User
 
-TEST_TABLES = [User.__table__, RefreshToken.__table__, AppSetting.__table__]
+TEST_TABLES = [
+    User.__table__,
+    RefreshToken.__table__,
+    AppSetting.__table__,
+    Shift.__table__,
+]
 
 
 @pytest.fixture()
@@ -60,6 +68,13 @@ def env():
         is_active=True,
     )
     db.add_all([supervisor, agent])
+    db.add_all(
+        [
+            Shift(id=1, name="Shift 1", start_at=time(8, 0), end_at=time(16, 0)),
+            Shift(id=2, name="Shift 2", start_at=time(16, 0), end_at=time(0, 0)),
+            Shift(id=3, name="Shift 3", start_at=time(0, 0), end_at=time(8, 0)),
+        ]
+    )
     db.commit()
 
     def _override_get_db():

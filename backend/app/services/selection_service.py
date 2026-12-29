@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Pagination
 from app.core.errors import ConflictError, NotFoundError, ValidationError
-from app.core.time import utc_now
+from app.core.time import local_time_of, time_in_shift_window, utc_now
 from app.models.selection import CallSelection, SelectionRun
 from app.repositories.selection_repository import SelectionRepository
 from app.schemas.call import AgentSummary
@@ -43,9 +43,10 @@ class SelectionService:
         shift = self.repo.get_shift(shift_id)
         if shift is None:
             raise NotFoundError(f"Shift {shift_id} does not exist.", code="SHIFT_NOT_FOUND")
-        if shift.end_at > utc_now():
+        now = local_time_of(utc_now())
+        if time_in_shift_window(shift.start_at, shift.end_at, now):
             raise ValidationError(
-                "Selection can only run after the shift has closed.",
+                "Selection can only run after the shift's daily time window has closed.",
                 code="SHIFT_NOT_CLOSED",
             )
         if self.repo.find_blocking_run(shift_id) is not None:

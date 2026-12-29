@@ -1,11 +1,10 @@
 from collections.abc import Sequence
-from datetime import date, datetime, time, timedelta
+from datetime import date
 
 from sqlalchemy.orm import Session
 
 from app.api.deps import Pagination
 from app.core.errors import ValidationError
-from app.core.time import get_business_tz
 from app.models.evaluation import KPI
 from app.models.ticket import TicketCategory
 from app.repositories.reference_repository import ReferenceRepository
@@ -30,25 +29,13 @@ class ReferenceService:
         date_to: date | None,
         pagination: Pagination,
     ) -> Page[ShiftRead]:
-        """Shifts whose start falls between two business dates (inclusive)."""
+        """Daily recurring shifts (stored as time windows). Dates are only validated for order."""
         if date_from and date_to and date_from > date_to:
             raise ValidationError(
                 "date_from must be on or before date_to.", code="INVALID_DATE_RANGE"
             )
 
-        tz = get_business_tz()
-        start_from = (
-            datetime.combine(date_from, time.min, tzinfo=tz) if date_from else None
-        )
-        start_before = (
-            datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=tz)
-            if date_to
-            else None
-        )
-
         items, total = self.repo.list_shifts(
-            start_from=start_from,
-            start_before=start_before,
             offset=pagination.offset,
             limit=pagination.limit,
         )

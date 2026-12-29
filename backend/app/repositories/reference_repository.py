@@ -1,5 +1,4 @@
 from collections.abc import Sequence
-from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -24,20 +23,13 @@ class ReferenceRepository:
     def list_shifts(
         self,
         *,
-        start_from: datetime | None,
-        start_before: datetime | None,
         offset: int,
         limit: int,
     ) -> tuple[Sequence[Shift], int]:
         stmt = select(Shift)
-        if start_from is not None:
-            stmt = stmt.where(Shift.start_at >= start_from)
-        if start_before is not None:
-            stmt = stmt.where(Shift.start_at < start_before)
-
         total = self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
         items = self.db.scalars(
-            stmt.order_by(Shift.start_at.desc()).offset(offset).limit(limit)
+            stmt.order_by(Shift.id).offset(offset).limit(limit)
         ).all()
         return items, total
 
