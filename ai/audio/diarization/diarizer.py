@@ -67,13 +67,19 @@ def _log_inference_status(payload: Mapping[str, Any]) -> None:
 
 def _extract_turns(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Extract and sort speaker turns while preserving exact speaker labels."""
-    raw_turns: Any = None
-    for key in ("segments", "diarization", "output"):
-        if key in payload and payload[key] is not None:
-            raw_turns = payload[key]
-            break
+    raw_turns: list[Any] | None = None
+    first_list_found = False
+    for key in ("speaker_segments", "segments", "diarization", "output"):
+        candidate = payload.get(key)
+        if isinstance(candidate, list):
+            if not first_list_found:
+                raw_turns = candidate
+                first_list_found = True
+            if candidate:
+                raw_turns = candidate
+                break
 
-    if not isinstance(raw_turns, list):
+    if raw_turns is None:
         raise ValueError(
             "Unexpected DeepInfra diarization response format; "
             f"available keys: {sorted(payload.keys())}"
@@ -88,8 +94,8 @@ def _extract_turns(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
                 raise ValueError(f"Missing required field '{required_key}' in diarization turn")
         turns.append(
             {
-                "start": float(item["start"]),
-                "end": float(item["end"]),
+                "start": round(float(item["start"]), 2),
+                "end": round(float(item["end"]), 2),
                 "speaker": str(item["speaker"]),
             }
         )
@@ -140,12 +146,29 @@ def run_diarization(
 
     for attempt in range(max_retries + 1):
         files = {"audio": (resolved_path.name, audio_bytes, "audio/wav")}
-        response = httpx.post(
-            DEEPINFRA_DIARIZATION_URL,
-            headers=headers,
-            files=files,
-            timeout=timeout,
-        )
+        try:
+            response = httpx.post(
+                DEEPINFRA_DIARIZATION_URL,
+                headers=headers,
+                files=files,
+                timeout=timeout,
+            )
+        except httpx.TransportError as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            if attempt < max_retries:
+                delay = backoff_s * (2**attempt)
+                logger.warning(
+                    "DeepInfra diarization transport error (%s, attempt %d/%d); retrying in %.1fs",
+                    type(exc).__name__,
+                    attempt + 1,
+                    max_retries + 1,
+                    delay,
+                )
+                time.sleep(delay)
+                continue
+            raise RuntimeError(
+                f"DeepInfra diarization failed after retries: {last_error}"
+            ) from exc
 
         if response.status_code == 200:
             break
