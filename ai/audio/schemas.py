@@ -1,3 +1,7 @@
+"""Shared Pydantic contracts for the complete audio pipeline (ASR -> Diarization/Alignment -> Judge)."""
+
+from __future__ import annotations
+
 import json
 from pathlib import Path
 from typing import Literal
@@ -47,13 +51,13 @@ class CohereTranscriptionResult(BaseModel):
 
 
 class ASROutput(BaseModel):
-    """Step 1 contract (ASR -> Diarization/Alignment teammate)."""
+    """Step 1 contract (ASR -> Diarization/Alignment)."""
 
     audio_id: str | int
     agent_id: str | int
     duration: float | None = None
     language: str | None = None
-    raw_text: str
+    raw_text: str = ""
     words: list[WordTimestamp] = Field(default_factory=list)
 
     def to_json(self, indent: int = 2, ensure_ascii: bool = False) -> str:
@@ -61,12 +65,20 @@ class ASROutput(BaseModel):
         return json.dumps(self.model_dump(), ensure_ascii=ensure_ascii, indent=indent)
 
 
-class AlignedSegment(BaseModel):
-    """Step 2 segment contract returned by Diarization + Alignment (generic speaker labels)."""
+class DiarizationTurn(BaseModel):
+    """Single speaker turn produced by the diarization model/API."""
 
     start: float
     end: float
-    speaker: str  # e.g. "speaker_1", "speaker_2"
+    speaker: str
+
+
+class AlignedSegment(BaseModel):
+    """Contiguous same-speaker transcript segment with generic speaker labels."""
+
+    start: float
+    end: float
+    speaker: str  # e.g. "speaker_1", "speaker_2", "SPEAKER_00"
     text: str
 
 
@@ -78,6 +90,10 @@ class AlignedTranscript(BaseModel):
     duration: float | None = None
     language: str | None = None
     segments: list[AlignedSegment] = Field(default_factory=list)
+
+    def to_json(self, indent: int = 2, ensure_ascii: bool = False) -> str:
+        """Serialize to UTF-8 JSON."""
+        return json.dumps(self.model_dump(), ensure_ascii=ensure_ascii, indent=indent)
 
 
 class JudgedSegment(BaseModel):

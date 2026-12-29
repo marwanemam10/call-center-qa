@@ -5,7 +5,13 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from .schemas import AlignedSegment, AlignedTranscript, ASROutput, DiarizationTurn, WordTimestamp
+from ai.audio.schemas import (
+    AlignedSegment,
+    AlignedTranscript,
+    ASROutput,
+    DiarizationTurn,
+    WordTimestamp,
+)
 
 UNKNOWN_SPEAKER = "unknown"
 
