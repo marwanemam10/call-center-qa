@@ -1,11 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy.orm import Session
 
 from app.api.deps import Pagination
 from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError, ValidationError
-from app.core.time import get_business_date
+from app.core.time import get_business_date, utc_now
 from app.integrations.storage.base import AudioStorage
 from app.models.call import Call
 from app.repositories.call_repository import CallRepository
@@ -20,8 +20,9 @@ from app.services.ticket_service import enum_str
 def to_call_read(call: Call) -> CallRead:
     ticket = call.ticket
     sub = ticket.subcategory
-    avg = sub.avg_duration_min
-    ratio = round(call.duration_seconds / avg, 2) if avg else None
+    avg_min = sub.avg_duration_min
+    avg_seconds = float(avg_min) * 60 if avg_min is not None else None
+    ratio = round(call.duration_seconds / avg_seconds, 2) if avg_seconds else None
     return CallRead(
         id=call.id,
         agent=AgentSummary(id=call.agent.id, full_name=call.agent.full_name),
@@ -32,7 +33,7 @@ def to_call_read(call: Call) -> CallRead:
         is_complaint=ticket.is_complaint,
         audio_format=call.audio_format,
         duration_seconds=call.duration_seconds,
-        avg_duration_seconds=avg,
+        avg_duration_seconds=avg_seconds,
         duration_ratio=ratio,
         started_at=call.started_at,
         business_date=call.business_date,
@@ -100,7 +101,9 @@ class CallService:
         expires = settings.AUDIO_URL_EXPIRES_SECONDS
         return AudioUrlResponse(
             url=self.storage.get_playback_url(call.storage_uri, expires),
-            expires_in_seconds=expires,
+            expires_at=utc_now() + timedelta(seconds=expires),
+            audio_format=call.audio_format,
+            duration_seconds=call.duration_seconds,
         )
 
     def get_transcript(self, call_id: int) -> TranscriptRead:

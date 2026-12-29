@@ -2,10 +2,11 @@ from abc import ABC, abstractmethod
 
 
 class AudioStorage(ABC):
-    """Where call recordings live. The database only stores the `storage_uri`.
+    """Where call recordings live (Supabase Storage). The database only stores `storage_uri`.
 
-    URI format: "<scheme>://<path>", e.g. "local://calls/2026-12-17/abc.wav"
-    (later: "s3://bucket/calls/2026-12-17/abc.wav").
+    URI format: "supabase://<bucket>/<object_key>", e.g. "supabase://calls-audio/call-1.aac"
+    ("s3://<bucket>/<object_key>" is also accepted).
+    Playback URLs are generated on demand as short-lived signed URLs.
     """
 
     @abstractmethod

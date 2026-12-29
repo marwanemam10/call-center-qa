@@ -76,14 +76,14 @@ def get_call(call_id: int, service: CallService = Depends(get_call_service)):
 
 
 @router.get(
-    "/{call_id}/audio-url",
+    "/{call_id}/audio",
     response_model=AudioUrlResponse,
     dependencies=[Depends(require_supervisor)],
 )
 def get_call_audio_url(
     call_id: int, service: CallService = Depends(get_call_service)
 ):
-    """Temporary playback URL for the recording."""
+    """Short-lived signed playback URL for the recording."""
     return service.get_audio_url(call_id)
 
 
