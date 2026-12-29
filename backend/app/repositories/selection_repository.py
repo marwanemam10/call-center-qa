@@ -3,6 +3,7 @@ from collections.abc import Sequence
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.models.analysis_run import AnalysisRun
 from app.models.call import Call
 from app.models.selection import CallSelection, SelectionRun
 from app.models.shift import Shift
@@ -54,6 +55,10 @@ class SelectionRepository:
 
     def add_selections(self, selections: Sequence[CallSelection]) -> None:
         self.db.add_all(selections)
+        self.db.flush()
+
+    def add_analysis_runs(self, runs: Sequence[AnalysisRun]) -> None:
+        self.db.add_all(runs)
         self.db.flush()
 
     def get_run_with_count(self, run_id: int) -> tuple[SelectionRun, int] | None:

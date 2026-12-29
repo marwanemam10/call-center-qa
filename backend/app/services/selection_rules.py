@@ -2,7 +2,7 @@
 
 Rules (agreed):
   1. Fill slots in a fixed order, never reusing a call:
-       complaint -> long_duration -> random
+       complaint -> long -> random
   2. Complaint slot: a complaint call, picked randomly (seeded) if several.
   3. Long slot: highest duration_ratio strictly above 1.0 among the remaining calls.
      (A call that is both complaint and long takes the complaint slot.)
@@ -17,7 +17,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 SLOT_COMPLAINT = "complaint"
-SLOT_LONG_DURATION = "long_duration"
+SLOT_LONG_DURATION = "long"
 SLOT_RANDOM = "random"
 SLOT_RANDOM_BACKFILL = "random_backfill"
 

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import Pagination
 from app.core.errors import ConflictError, NotFoundError, ValidationError
 from app.core.time import local_time_of, time_in_shift_window, utc_now
+from app.models.analysis_run import AnalysisRun
 from app.models.selection import CallSelection, SelectionRun
 from app.repositories.selection_repository import SelectionRepository
 from app.schemas.call import AgentSummary
@@ -58,9 +59,11 @@ class SelectionService:
         seed = seed if seed is not None else secrets.randbelow(2**31)
 
         # Group the shift's calls by agent and compute each duration ratio.
+        # avg_duration_min is stored in minutes; duration is in seconds.
         by_agent: dict[int, list[CallCandidate]] = defaultdict(list)
         for call_id, agent_id, duration, is_complaint, avg in self.repo.list_shift_calls(shift_id):
-            ratio = round(duration / avg, 4) if avg else None
+            avg_seconds = float(avg) * 60 if avg is not None else 0.0
+            ratio = round(duration / avg_seconds, 4) if avg_seconds > 0 else 1.0
             by_agent[agent_id].append(CallCandidate(call_id, bool(is_complaint), ratio))
 
         try:
@@ -86,6 +89,17 @@ class SelectionService:
                         )
                     )
             self.repo.add_selections(selections)
+            # README 5: each selection gets an initial pending analysis run.
+            self.repo.add_analysis_runs(
+                [
+                    AnalysisRun(
+                        call_selection_id=sel.id,
+                        attempt=1,
+                        status="pending",
+                    )
+                    for sel in selections
+                ]
+            )
 
             run.status = RUN_COMPLETED
             run.finished_at = utc_now()

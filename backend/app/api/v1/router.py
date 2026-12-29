@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.routes import (
+    analysis,
     auth,
     calls,
     reference,
@@ -19,3 +20,4 @@ api_router.include_router(reference.router)
 api_router.include_router(tickets.router)
 api_router.include_router(calls.router)
 api_router.include_router(selections.router)
+api_router.include_router(analysis.router)

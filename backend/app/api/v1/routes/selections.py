@@ -53,7 +53,7 @@ def list_selections(
     shift_id: int | None = Query(None),
     agent_id: int | None = Query(None),
     slot_type: str | None = Query(
-        None, description="complaint, long_duration, random or random_backfill"
+        None, description="complaint, long, random, random_backfill or all_calls"
     ),
     pagination: Pagination = Depends(get_pagination),
     service: SelectionService = Depends(get_selection_service),
