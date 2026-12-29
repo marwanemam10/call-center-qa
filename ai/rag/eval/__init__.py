@@ -1,1 +1,0 @@
-"""RAQEEB RAG evaluation package."""
