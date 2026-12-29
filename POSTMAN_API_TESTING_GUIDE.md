@@ -1,6 +1,6 @@
 # RAQEEB API — Postman Testing Guideline
 
-Complete guide for **every endpoint currently implemented** in `backend/app` on `feature/backend-implementation` (23 endpoints under `/api/v1` plus `GET /` and `GET /health` at the root = 25 endpoints). Use it to verify the backend before starting Supabase Storage integration.
+Complete guide for **every endpoint currently implemented** in `backend/app` on `feature/backend-implementation` (23 endpoints under `/api/v1` plus `GET /` and `GET /health` at the root = 25 endpoints). Call recordings are stored in **Supabase Storage** (private bucket, signed playback URLs).
 
 > This document reflects the **actual code**, not the not-yet-implemented parts of `API_README.md`. Known mismatches with the README are listed at the end.
 
@@ -14,9 +14,9 @@ From `backend/`:
 
 ```powershell
 $env:DATABASE_URL="postgresql+psycopg://<user>:<pass>@<host>:5432/<db>"
-$env:STORAGE_BACKEND="local"
-$env:LOCAL_STORAGE_DIR="<absolute path to folder containing calls/>"
-$env:LOCAL_STORAGE_BASE_URL="http://localhost:8000/media"
+$env:SUPABASE_URL="https://<project-ref>.supabase.co"
+$env:SUPABASE_SERVICE_ROLE_KEY="<service_role JWT or sb_secret_... key>"
+$env:SUPABASE_STORAGE_BUCKET="calls-audio"
 $env:AUDIO_URL_EXPIRES_SECONDS="900"
 $env:JWT_SECRET_KEY="change-this-secret-key-before-production"
 $env:API_KEY="change-me-in-production"
@@ -336,6 +336,7 @@ Expected `200`:
       "is_complaint": false,
       "audio_format": "wav",
       "duration_seconds": 412,
+      "avg_duration_seconds": 300.0,
       "duration_ratio": 1.03,
       "started_at": "2026-12-13T19:14:00Z",
       "business_date": "2026-12-13",
@@ -352,7 +353,7 @@ Errors: `401`, `403`, `422 INVALID_DATE_RANGE`.
 
 ### 7.2 `POST /api/v1/calls` — `X-API-Key` only
 
-Registration by storage reference only (no upload). `started_at` must be timezone-aware; `storage_uri` must exist in the active storage backend (currently `local://<relative path>` under `LOCAL_STORAGE_DIR`), and a shift must cover `started_at`.
+Registration by storage reference only (no upload). `started_at` must be timezone-aware; `storage_uri` must be `supabase://<SUPABASE_STORAGE_BUCKET>/<object_key>` (e.g. `supabase://calls-audio/call-1.aac`; `s3://` is also accepted) and exist in the Supabase Storage bucket, and a shift must cover `started_at`. Max `storage_uri` length is 500.
 
 Body:
 
@@ -360,7 +361,7 @@ Body:
 {
   "agent_id": 103,
   "ticket_id": 9064,
-  "storage_uri": "local://calls/2026-12-17/call_001.wav",
+  "storage_uri": "supabase://calls-audio/call-1.aac",
   "audio_format": "wav",
   "duration_seconds": 412,
   "started_at": "2026-12-13T19:14:00Z"
@@ -386,15 +387,20 @@ Errors:
 
 Expected `200`: single `CallRead`. Error: `404 CALL_NOT_FOUND`.
 
-### 7.4 `GET /api/v1/calls/{{call_id}}/audio-url` — Bearer
+### 7.4 `GET /api/v1/calls/{{call_id}}/audio` — Bearer
 
-Expected `200` (with local storage, file served unsigned at `LOCAL_STORAGE_BASE_URL`):
+Expected `200`. `url` is a short-lived Supabase signed URL valid for `AUDIO_URL_EXPIRES_SECONDS` (default 900s):
 
 ```json
-{"url": "http://localhost:8000/media/calls/2026-12-17/call_001.wav", "expires_in_seconds": 900}
+{
+  "url": "https://xxxx.supabase.co/storage/v1/object/sign/calls-audio/calls/2026-12-17/call_001.wav?token=...",
+  "expires_at": "2026-12-29T14:15:00Z",
+  "audio_format": "wav",
+  "duration_seconds": 412
+}
 ```
 
-Errors: `404 CALL_NOT_FOUND`, `404 AUDIO_NOT_FOUND`.
+Errors: `401`, `403`, `404 CALL_NOT_FOUND`, `404 AUDIO_NOT_FOUND`, `503 STORAGE_AUTH_ERROR` / `STORAGE_UNAVAILABLE` (Supabase connectivity/credentials issue).
 
 ### 7.5 `GET /api/v1/calls/{{call_id}}/transcript` — Bearer
 
@@ -490,8 +496,8 @@ Expected `200`:
 8. `GET /api/v1/settings` → 200; `PUT /api/v1/settings/qc_score_threshold` with `{"value": 45}` → 200; with `{"value": 101}` → 422 `VALIDATION_ERROR`.
 9. `GET /api/v1/ticket-categories`, `/shifts`, `/kpis` → all 200.
 10. `GET /api/v1/tickets` → 200; `POST /api/v1/tickets` without `X-API-Key` → 401; with key → 201.
-11. `GET /api/v1/calls` → 200; `POST /api/v1/calls` with a real `local://` file → 201; duplicate → 409 `CALL_ALREADY_REGISTERED`.
-12. `GET /api/v1/calls/{{call_id}}/audio-url` → 200 and URL opens in browser; `/transcript` → 200 or 404 `TRANSCRIPT_NOT_FOUND`.
+11. `GET /api/v1/calls` → 200; `POST /api/v1/calls` with a real `supabase://` URI → 201; duplicate → 409 `CALL_ALREADY_REGISTERED`.
+12. `GET /api/v1/calls/{{call_id}}/audio` → 200 and URL opens in browser; `/transcript` → 200 or 404 `TRANSCRIPT_NOT_FOUND`.
 13. `POST /api/v1/selection-runs` on a closed shift → 201; `GET /selection-runs`, `/selection-runs/{{run_id}}`, `/selections` → 200.
 14. `POST /api/v1/auth/logout` → 204; refresh with revoked token → 401.
 
@@ -501,12 +507,11 @@ Expected `200`:
 
 | Area                      | Actual code                                                                                        | README                                                                                     |
 | ------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Audio endpoint            | `GET /calls/{id}/audio-url` → `{"url", "expires_in_seconds"}`                                 | `GET /calls/{id}/audio` → `{"url", "expires_at", "audio_format", "duration_seconds"}` |
-| `CallRead`              | Duplicate `duration_seconds` field in schema; `avg_duration_seconds` is **not returned** | `avg_duration_seconds` present                                                           |
+| `CallRead` shape        | Flat fields (`ticket_id`, `shift_id`, `category`, `subcategory`, `is_complaint`, `audio_format`, `avg_duration_seconds`, `duration_ratio`) | Nested `ticket`/`shift` objects plus `call_code`, `analysis_status`, `slot_type`, `total_score` |
 | Duplicate call error      | `409 CALL_ALREADY_REGISTERED`                                                                    | `409 DUPLICATE_STORAGE_URI`                                                              |
 | Call outside shift        | `422 NO_SHIFT_FOR_CALL`                                                                          | `422 CALL_OUTSIDE_SHIFT`                                                                 |
 | Audio missing on register | `422 AUDIO_NOT_FOUND`                                                                            | —                                                                                         |
 | Manual selection run      | `POST /selection-runs` exists (dev/demo)                                                         | scheduler-only                                                                             |
 | `slot_type` filter      | docs say `long_duration`                                                                         | enum value `long`                                                                        |
 | `/health/ready`         | not implemented                                                                                    | checks DB + Redis + MinIO                                                                  |
-| Storage                   | `local` only (`s3://` URIs fail)                                                               | MinIO; **being replaced by Supabase next**                                           |
+| Storage                   | Supabase Storage only (`supabase://<bucket>/<path>` in `storage_uri`, signed URLs)               | MinIO (`s3://`)                                                                      |

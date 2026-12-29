@@ -4,9 +4,9 @@ import os
 
 # Must be set before importing app.core.config / app.main.
 os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://u:p@localhost:5432/db")
-os.environ.setdefault("STORAGE_BACKEND", "local")
-os.environ.setdefault("LOCAL_STORAGE_DIR", "test_audio")
-os.environ.setdefault("LOCAL_STORAGE_BASE_URL", "http://localhost:8000/media")
+os.environ["SUPABASE_URL"] = "https://test-project.supabase.co"
+os.environ["SUPABASE_SERVICE_ROLE_KEY"] = "test-service-role-key"
+os.environ["SUPABASE_STORAGE_BUCKET"] = "calls-audio"
 os.environ.setdefault("AUDIO_URL_EXPIRES_SECONDS", "900")
 
 from datetime import time

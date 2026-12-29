@@ -25,11 +25,11 @@ class Settings(BaseSettings):
     )
     DB_ECHO: bool = False
 
-    # Audio Storage
-    STORAGE_BACKEND: str
-    LOCAL_STORAGE_DIR: str
-    LOCAL_STORAGE_BASE_URL: str
-    AUDIO_URL_EXPIRES_SECONDS: int
+    # Audio Storage (Supabase Storage only)
+    AUDIO_URL_EXPIRES_SECONDS: int = 900
+    SUPABASE_URL: str = Field(min_length=1)
+    SUPABASE_SERVICE_ROLE_KEY: str = Field(min_length=1)
+    SUPABASE_STORAGE_BUCKET: str = Field(min_length=1)
 
     # Default Business Thresholds
     DEFAULT_QC_SCORE_THRESHOLD: float = 50.0
