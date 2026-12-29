@@ -1,9 +1,6 @@
-"""Speaker diarization and word-level alignment package for Raqeeb."""
+"""Speaker diarization and word-level alignment package."""
 
-from .alignment import align_words_with_diarization
-from .diarizer import run_diarization
-from .pipeline import run_diarization_and_alignment
-from .schemas import (
+from ai.audio.schemas import (
     AlignedSegment,
     AlignedTranscript,
     ASROutput,
@@ -11,13 +8,15 @@ from .schemas import (
     WordTimestamp,
 )
 
+from .alignment import align_words_with_diarization
+from .diarizer import run_diarization
+
 __all__ = [
+    "ASROutput",
     "AlignedSegment",
     "AlignedTranscript",
-    "ASROutput",
     "DiarizationTurn",
     "WordTimestamp",
     "align_words_with_diarization",
     "run_diarization",
-    "run_diarization_and_alignment",
 ]

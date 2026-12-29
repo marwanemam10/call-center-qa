@@ -1,5 +1,4 @@
-from .pipeline import run_asr_judge, run_asr_transcription
-from .schemas import (
+from ai.audio.schemas import (
     AlignedSegment,
     AlignedTranscript,
     ASROutput,
@@ -11,6 +10,9 @@ from .schemas import (
     PreparedAudio,
     WordTimestamp,
 )
+
+from .judge import run_asr_judge
+from .transcription import run_asr_transcription
 
 __all__ = [
     "AlignedSegment",
