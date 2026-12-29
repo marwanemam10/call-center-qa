@@ -11,11 +11,10 @@ from typing import Any
 
 import httpx
 
+from ai.agents.models.audio_agents.audio_models import PROVIDERS
+
 logger = logging.getLogger(__name__)
 
-DEEPINFRA_DIARIZATION_URL = (
-    "https://api.deepinfra.com/v1/inference/nvidia/Nemotron-3-Diarization"
-)
 DEFAULT_TIMEOUT_S = 120.0
 DEFAULT_MAX_RETRIES = 3
 DEFAULT_BACKOFF_S = 1.0
@@ -131,10 +130,14 @@ def run_diarization(
     resolved_path = _validate_audio_file(audio_path)
 
     _load_env_file()
-    api_key = os.environ.get("DEEPINFRA_API_KEY", "").strip()
+    cfg = PROVIDERS["diarization"]
+    env_key = cfg["env_key"]
+    api_url = cfg["url"]
+
+    api_key = os.environ.get(env_key, "").strip()
     if not api_key:
         raise RuntimeError(
-            "DEEPINFRA_API_KEY environment variable is not set "
+            f"{env_key} environment variable is not set "
             "(export it or set it in a local .env file)"
         )
 
@@ -148,7 +151,7 @@ def run_diarization(
         files = {"audio": (resolved_path.name, audio_bytes, "audio/wav")}
         try:
             response = httpx.post(
-                DEEPINFRA_DIARIZATION_URL,
+                api_url,
                 headers=headers,
                 files=files,
                 timeout=timeout,
