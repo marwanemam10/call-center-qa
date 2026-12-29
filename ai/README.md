@@ -196,7 +196,7 @@ print(agent_input.checklist_prompt_text)
 7. Commit `raqeeb_kb.yaml`, `kb_chunks.jsonl`, and `kb_excluded.jsonl`.
 
 - **`status` values:** Only `status: verified` items are indexed and included in `SOPBundle`/`ChecklistItem`. `general` (e.g. `DN-F04`) and `assumed` items are written to `kb_excluded.jsonl`.
-- **Adding a category:** `category_id` must be `UPPER_SNAKE_CASE` and match the ticket DB's `kb_key` in `seed_ticket_taxonomy.csv`.
+- **Adding a category:** `category_id` must be `UPPER_SNAKE_CASE` and match the ticket DB's `kb_key` in `seed_ticket_taxonomy.csv`. *(Note: the `subcategory_id` order in `seed_ticket_taxonomy.csv` was inferred from sample tickets and must be confirmed by the DB owner.)*
 
 ---
 

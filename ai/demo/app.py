@@ -31,6 +31,7 @@ from ai.rag.config import get_config
 from ai.rag.eval.eval_retrieval import main as run_eval_cli
 from ai.rag.index import DEFAULT_CACHE_DIR, KBIndex, build_index, get_index_status
 from ai.rag.pipeline import prepare_agent_input
+from ai.rag.taxonomy import list_categories, list_subcategories
 
 EXAMPLE_QUERIES = [
     "كارتي اتسرق",
@@ -313,14 +314,8 @@ def main() -> None:
                 st.warning("الفهرس غير مبني أو قديم. اضغط إعادة بناء الفهرس من الشريط الجانبي.")
             else:
                 before = _cache_count()
-                all_keys = list_kb_keys(cfg.kb_path)
                 pre_guesses = guess_category(call_obj, index, k=3)
-                top1_pre = pre_guesses.first_two_turns[0] if pre_guesses.first_two_turns else None
-                default_key = (
-                    call_obj.provided_kb_key
-                    or (expected_data["kb_key"] if expected_data else None)
-                    or (top1_pre.kb_key if top1_pre else all_keys[0])
-                )
+                cats = ["none"] + list_categories()
 
                 col_g, col_sel = st.columns(2)
                 with col_g:
@@ -328,24 +323,36 @@ def main() -> None:
                     for g in pre_guesses.first_two_turns:
                         st.write(f"- `{g.kb_key}` ({g.name_ar}): `{g.score:.3f}`")
                 with col_sel:
-                    selected_key = st.selectbox(
-                        "الفئة المعتمدة",
-                        all_keys,
-                        index=all_keys.index(default_key) if default_key in all_keys else 0,
+                    sel_cat = st.selectbox("الفئة الرئيسية (Category)", cats, index=0)
+                    sub_entries = list_subcategories(None if sel_cat == "none" else sel_cat)
+                    sub_options = ["none"] + [
+                        f"{e.subcategory_name_ar} ({e.subcategory_name})" for e in sub_entries
+                    ]
+                    sel_sub_label = st.selectbox("الفئة الفرعية (Subcategory)", sub_options, index=0)
+                    sel_sub = (
+                        None
+                        if sel_sub_label == "none"
+                        else sub_entries[sub_options.index(sel_sub_label) - 1].subcategory_name
                     )
 
                 agent_input = prepare_agent_input(
                     raw_call_input,
-                    kb_key=selected_key,
+                    category=None if sel_cat == "none" else sel_cat,
+                    subcategory=sel_sub,
                     call_obj=call_obj,
                     index=index,
                     config=cfg,
                 )
                 after = _cache_count()
 
-                cat_src_label = "from the ticket" if agent_input.category_source == "from_ticket" else "guessed"
+                for w in agent_input.warnings:
+                    if w not in call_obj.warnings:
+                        st.warning(w)
+
+                review_badge = "⚠️ يحتاج مراجعة (needs_review)" if agent_input.needs_review else "✅ مؤكد"
                 st.caption(
-                    f"مصدر الفئة: {cat_src_label} | نصوص جديدة مُضمّنة في هذه المكالمة: {after - before}"
+                    f"الفئة المحلولة: `{agent_input.kb_key}` | المصدر: `{agent_input.category_source}` | "
+                    f"الحالة: {review_badge} | نصوص جديدة مُضمّنة: {after - before}"
                 )
                 if agent_input.category_check:
                     if agent_input.category_check == "matches the ticket":

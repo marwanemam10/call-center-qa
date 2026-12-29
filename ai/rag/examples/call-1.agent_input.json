@@ -173,11 +173,16 @@
     "role_rule": "تم تحديد الموظف (speaker_0) لذكر اسم البنك «بنك رقيب» في أول 3 أدوار",
     "role_source": "bank_name_rule",
     "provided_kb_key": null,
+    "provided_category": null,
+    "provided_subcategory": null,
+    "provided_subcategory_id": null,
     "category_source": "guessed",
     "warnings": []
   },
   "kb_key": "LOAN_INSTALLMENT",
   "category_source": "guessed",
+  "needs_review": true,
+  "warnings": [],
   "category_guesses": {
     "first_two_turns": [
       {

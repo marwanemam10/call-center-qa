@@ -71,6 +71,12 @@ Diarized call parsing, role detection, category guessing, evidence/fact retrieva
 - `compare_with_expected(expected_data, checklist, evidences, turn_facts, tol=0.05) -> ExpectedSummary`: evaluation-only comparison (no network).
 - `swap_call_roles(call) -> Call` and `evaluate_sample_calls(samples_dir, index, window=None, stride=None) -> dict`.
 
+### `ai/rag/taxonomy.py`
+Ticket category/subcategory lookup backed by `ai/kb/seed_ticket_taxonomy.csv` (behind `TaxonomyStore` protocol for future DB swap). Note: the `subcategory_id` order in `seed_ticket_taxonomy.csv` was inferred from sample tickets and must be confirmed by the DB owner.
+- `resolve_subcategory(id_or_name, taxonomy=None) -> str | None`
+- `kb_keys_for_category(category_name, taxonomy=None) -> list[str]`
+- `category_of(kb_key, taxonomy=None) -> str | None`
+
 ### `ai/rag/pipeline.py`
 - `AgentInput(BaseModel)`: exact payload passed to Agent 1.
 - `prepare_agent_input(call_json, kb_key=None, *, call_obj=None, index=None, config=None) -> AgentInput`: loads index/call, resolves category, builds checklist + prompt text, and runs `match_evidence` + `match_facts` (network calls only for uncached texts).

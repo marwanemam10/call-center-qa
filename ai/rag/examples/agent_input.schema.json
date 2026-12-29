@@ -63,6 +63,45 @@
           "default": null,
           "title": "Provided Kb Key"
         },
+        "provided_category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provided Category"
+        },
+        "provided_subcategory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provided Subcategory"
+        },
+        "provided_subcategory_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provided Subcategory Id"
+        },
         "category_source": {
           "default": "guessed",
           "enum": [
@@ -586,11 +625,25 @@
     },
     "category_source": {
       "enum": [
-        "from_ticket",
+        "ticket_kb_key",
+        "ticket_subcategory",
+        "guessed_within_category",
         "guessed"
       ],
       "title": "Category Source",
       "type": "string"
+    },
+    "needs_review": {
+      "default": false,
+      "title": "Needs Review",
+      "type": "boolean"
+    },
+    "warnings": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Warnings",
+      "type": "array"
     },
     "category_guesses": {
       "$ref": "#/$defs/CategoryGuessResult"

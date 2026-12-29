@@ -47,6 +47,9 @@ class Call(BaseModel):
     role_rule: str
     role_source: Literal["from_diarization", "bank_name_rule"] = "bank_name_rule"
     provided_kb_key: str | None = None
+    provided_category: str | None = None
+    provided_subcategory: str | None = None
+    provided_subcategory_id: int | str | None = None
     category_source: Literal["from_ticket", "guessed"] = "guessed"
     warnings: list[str] = Field(default_factory=list)
 
@@ -278,24 +281,28 @@ def _detect_roles(
     )
 
 
-def _extract_provided_kb_key(
+def _extract_ticket_fields(
     data: dict[str, Any],
     call_path: Path | None,
-) -> str | None:
-    for field in ("kb_key", "category", "category_id"):
-        val = data.get(field)
-        if val:
-            return str(val)
+) -> dict[str, Any]:
+    merged: dict[str, Any] = {}
     if call_path is not None:
         ticket_path = call_path.with_suffix(".ticket.json")
         if ticket_path.exists():
             with ticket_path.open("r", encoding="utf-8") as f:
-                ticket = json.load(f)
-            for field in ("kb_key", "category", "category_id"):
-                val = ticket.get(field)
-                if val:
-                    return str(val)
-    return None
+                merged.update(json.load(f))
+    merged.update(data)
+
+    kb_key = merged.get("kb_key") or merged.get("category_id")
+    category = merged.get("category") or merged.get("category_name")
+    subcategory = merged.get("subcategory") or merged.get("subcategory_name")
+    subcategory_id = merged.get("subcategory_id")
+    return {
+        "kb_key": str(kb_key) if kb_key else None,
+        "category": str(category) if category else None,
+        "subcategory": str(subcategory) if subcategory else None,
+        "subcategory_id": subcategory_id,
+    }
 
 
 def load_call(
@@ -334,7 +341,8 @@ def load_call(
         seg["text"] = _apply_corrections(str(seg.get("text", "")), corrections)
 
     employee_speaker, role_rule, role_source = _detect_roles(raw_turns, resolved_bank)
-    provided_kb_key = _extract_provided_kb_key(data, call_path)
+    ticket_fields = _extract_ticket_fields(data, call_path)
+    provided_kb_key = ticket_fields["kb_key"]
 
     turns = [
         CallTurn(
@@ -356,6 +364,9 @@ def load_call(
         role_rule=role_rule,
         role_source=role_source,
         provided_kb_key=provided_kb_key,
+        provided_category=ticket_fields["category"],
+        provided_subcategory=ticket_fields["subcategory"],
+        provided_subcategory_id=ticket_fields["subcategory_id"],
         category_source="from_ticket" if provided_kb_key else "guessed",
         warnings=warnings,
     )
@@ -365,14 +376,17 @@ def _rank_categories_by_best_chunk(
     query_text: str,
     index: KBIndex,
     k: int,
+    allowed_kb_keys: set[str] | None = None,
 ) -> list[CategoryGuess]:
     if not query_text.strip():
         return []
-    hits = index.search(query_text, kb_key=None, k=max(30, k * 5))
+    hits = index.search(query_text, kb_key=None, k=max(40, k * 5))
     best_by_cat: dict[str, CategoryGuess] = {}
     for h in hits:
         kb_key = h.metadata["kb_key"]
         if kb_key == "GLOBAL":
+            continue
+        if allowed_kb_keys is not None and kb_key not in allowed_kb_keys:
             continue
         if kb_key not in best_by_cat or h.score > best_by_cat[kb_key].score:
             best_by_cat[kb_key] = CategoryGuess(
@@ -385,14 +399,23 @@ def _rank_categories_by_best_chunk(
     return ranked[:k]
 
 
-def guess_category(call: Call, index: KBIndex, k: int = 3) -> CategoryGuessResult:
+def guess_category(
+    call: Call,
+    index: KBIndex,
+    k: int = 3,
+    allowed_kb_keys: set[str] | None = None,
+) -> CategoryGuessResult:
     """Guess top-k categories from the first 2 customer turns (and all customer turns)."""
     customer_texts = [t.text for t in call.turns if t.role == "customer"]
     first_two = " ".join(customer_texts[:2])
     all_text = " ".join(customer_texts)
     return CategoryGuessResult(
-        first_two_turns=_rank_categories_by_best_chunk(first_two, index, k=k),
-        all_turns=_rank_categories_by_best_chunk(all_text, index, k=k),
+        first_two_turns=_rank_categories_by_best_chunk(
+            first_two, index, k=k, allowed_kb_keys=allowed_kb_keys
+        ),
+        all_turns=_rank_categories_by_best_chunk(
+            all_text, index, k=k, allowed_kb_keys=allowed_kb_keys
+        ),
     )
 
 
