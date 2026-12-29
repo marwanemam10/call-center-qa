@@ -19,4 +19,9 @@ PROVIDERS = {
         "env_key": "COHERE_API_KEY",
         "default_model": "cohere-transcribe-2.0",
     },
+    "diarization": {
+        "url": "https://api.deepinfra.com/v1/inference/nvidia/Nemotron-3-Diarization",
+        "env_key": "DEEPINFRA_API_KEY",
+        "default_model": "nvidia/Nemotron-3-Diarization",
+    },
 }
