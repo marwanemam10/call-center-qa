@@ -23,7 +23,7 @@ RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 
 
 def _load_env_file() -> None:
-    """Load variables from a local ``.env`` file if ``python-dotenv`` is installed.
+    """Load variables from repo root ``.env`` and ``backend/.env`` if available.
 
     Existing environment variables are never overwritten (``override=False``).
     """
@@ -32,7 +32,9 @@ def _load_env_file() -> None:
     except ImportError:
         logger.debug("python-dotenv not installed; skipping automatic .env loading")
         return
-    load_dotenv(override=False)
+    repo_root = Path(__file__).resolve().parents[3]
+    load_dotenv(repo_root / ".env", override=False)
+    load_dotenv(repo_root / "backend" / ".env", override=False)
 
 
 def _validate_audio_file(audio_path: str) -> Path:
