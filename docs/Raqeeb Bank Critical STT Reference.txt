@@ -1,0 +1,202 @@
+RAQEEB BANK – CRITICAL STT & CORRECTION JUDGE REFERENCE
+=======================================================
+
+USAGE & ACCURACY RULES
+- Use this file strictly as a recognition and spelling reference.
+- Correct an STT error only when the audio and surrounding context provide clear evidence.
+- Never insert a term just because it appears in this list.
+- If a word is unclear in the audio, do not guess; mark it as [Needs Verification].
+- Never treat distinct banking terms as interchangeable (e.g., do not swap الحد الأدنى للرصيد with إيداع فتح الحساب, or كارت بدل فاقد with كارت بدل تالف).
+- Financial Information Protection: Always preserve the exact spoken amounts, percentages, fees, dates, and frequencies (e.g., never change 1% to 2%, 2,500 to 25,000, 100 EGP to 200 EGP, or monthly to annually).
+- Never use the Knowledge Base to rewrite or "fix" incorrect information spoken by an employee. Preserve what was actually said so QA can evaluate it accurately.
+
+---
+
+1. BANK IDENTITY & INSTITUTIONS
+
+- Raqeeb Bank: بنك رقيب
+  Approved spelling: رقيب (without الـ).
+  Observed STT errors: بنق رقيب، بانك رقيب، بنك الرقيب، بانك الرقيب، البنك الرافعي، بنك الوكيل، البنك رفعي، البنك رخيب، البنك الروكي، فنكروقي، بانك روكيت، بن كرافيد، بانك رفيك، بانكرافيك، بنك رفيع، البنك رابي.
+  Note: Pay special attention to call openings and closings (e.g., "مساء الخير، بنك رقيب").
+
+- Central Bank of Egypt: البنك المركزي
+  Observed STT errors (in "معايير البنك المركزي"): معينة البنك المركزي، معيني البنك المركزي.
+
+---
+
+2. BANKING PRODUCTS & CHANNELS
+
+- Current Account: حساب جاري
+  Observed STT errors: الحساب الجالي.
+
+- Savings Account: حساب توفير
+
+- Ebda'a Account: حساب ابدأ
+
+- Loan Account: حساب القرض
+  Observed STT errors: حساب القرد.
+
+- Personal Loan: قرض شخصي / القرض الشخصي للموظفين
+  Observed STT errors: كارد شخصي، كارد الشخصي الموظفين، قلد الشخص والموظفين.
+  Note: Distinguish carefully between قرض (Loan) and كارت (Card).
+
+- Credit Card: كريدت كارد
+  Observed STT errors: كريت كارد.
+
+- Secured Credit Card: كريدت كارد بضمان شهادة أو وديعة
+  Observed STT errors: اطلعك بضمان شهادة، كريت كارد بضمان شهادة.
+
+- Platinum Card: كارت Platinum (بلاتينيوم)
+  Observed STT errors: كارتة بلاتنيوم، كارت بلاتنيوم.
+
+- Inspire Card: كارت Inspire (إنسباير)
+  Observed STT errors: الكارتة الاسباعير، الكارت الاسباير.
+
+- Lost Card Replacement: كارت بدل فاقد
+  Observed STT errors: كارت بدل فائدة، كارت بدل فائد، كرت بدل.
+  Note: Do not confuse فاقد (lost) with فائدة (interest).
+
+- Damaged Card Replacement: كارت بدل تالف
+
+- Loan Clearance Certificate: شهادة مخالصة القرض / شهادة مخالصة
+  Observed STT errors: شهادت مخالصة، شهاده مخلصه، المخلصة.
+
+- Bank Mobile App: تطبيق البنك
+  Observed STT errors: خبير البلد، تبين البلد.
+
+- InstaPay: إنستا باي (InstaPay)
+  Observed STT errors: إنستبي، إنستا بي، السبية.
+
+- Bank Account Statement / Paper Statement: كشف حساب بنكي / كشف الحساب الورقي
+  Observed STT errors: كشف فساق بنكي، كشف فساد بنكي، كشف سرية البنك، تشفي حساب.
+
+- ATM Machine: ماكينة ATM
+  Observed STT errors: مكينات إي تي إم، ماكينات ETM، مكانة البنك، ميكينيك البنك.
+
+- Branch / Call Center: فرع / الكول سنتر
+  Observed STT errors: الفرد، الفارع، الفراء، الفراحة، فرم، الكل سنتر.
+
+---
+
+3. FEES, INTEREST RATES & MINIMUM BALANCE TERMS
+
+- Late Payment Penalty: غرامة التأخير
+  Observed STT errors: ظالمة التأخير، اذا لم تبتأخذ.
+
+- Interest / Monthly Interest Rate: فائدة / فائدة شهرية
+  Observed STT errors: حوائد.
+
+- Account Opening Fees: رسوم فتح الحساب
+
+- Issuance / Replacement / Admin Fees: مصاريف الإصدار / مصاريف بدل الفاقد / مصاريف إدارية
+  Observed STT errors: مصريف الكارت.
+
+- Minimum Balance / Minimum Limit: الحد الأدنى / الحد الأدنى للرصيد
+  Observed STT errors: لحد الأدنى، الحد للحد الأدنى.
+
+- Maximum Limit: الحد الأقصى
+  Observed STT errors: الحد الابسة.
+
+- Minimum Payment Due: الحد الأدنى للسداد (Minimum Due)
+
+- Total Outstanding Balance: إجمالي المديونية (Total Outstanding)
+
+- Egyptian Pound: جنيه مصري / جنيه
+  Observed STT errors: ريال (hallucinated currency drift), خمسة تلات جنيه، خمسة لات جنيه.
+  Note: Never let STT drift to ريال when the speaker says جنيه.
+
+---
+
+4. CRITICAL FINANCIAL & OPERATIONAL TERMS
+
+- Loan: قرض / القرض
+  Observed STT errors: قرد، القرد، القلد، كارد، الفرد، الفضل، الارض.
+
+- Loan Installment / Monthly Installment: قسط القرض / القسط الشهري
+  Observed STT errors: القسطة، القصة، كوست، قصب، القصد، الاقصد، استقرت.
+
+- Installment Payment / Payment Methods: سداد القسط / طرق السداد
+  Observed STT errors: سدب قرد، طرر السادات، ترسادات، معدل السادة، معاد للسادات، سادات المديونية، يونيو السادات.
+
+- Payment Due Date: تاريخ الاستحقاق / يوم الاستحقاق
+  Observed STT errors: يوم الاستحقاك، ترجم الاستحاء، تريد الاستحاق، معادل أستب.
+
+- Official Grace Period: فترة سماح رسمية
+  Observed STT errors: فترة سماح سنوية، فترة يستمعنا سنويا.
+  Note: Do not confuse رسمية (official) with سنوية (annual).
+
+- Direct Cash Deposit: إيداع نقدي مباشر
+  Observed STT errors: إداع نقضي، اداء، إدعاء، الإداءة النقضي، الإدعاء النقدي، ده عن نقد، أوجع بنفسي.
+
+- Withdrawal and Deposit: السحب والإيداع
+  Observed STT errors: للصحب والإدعاء.
+
+- Salary Transfer: تحويل مرتب
+  Observed STT errors: المواردة بتحاول، المرأة بتخلص.
+
+- Holding Installment Amount: تجميد مبلغ القسط
+  Observed STT errors: تجميل مبلغ القسطة القائل.
+
+- Account Balance / Sufficient Balance: رصيد الحساب / رصيد كافي / الرصيد المتبقي
+  Observed STT errors: رسيد، رفيد، رفيق مضايق، رافيد مضايير، مشفتك كافي، مشيك تتكافي.
+
+- Net Monthly Income: صافي الدخل الشهري
+  Observed STT errors: صف دفلك الشهري، صوات دفلك الشهر، صفحة دخلات الشهر.
+
+- Credit Assessment: تقييم ائتماني
+  Observed STT errors: تأييم ايه تماني، تأييم ثماني.
+
+- Loan Disbursement: صرف التمويل
+  Observed STT errors: مصارف التمويل، المصارف الثامن.
+  Note: Do not confuse صرف التمويل (disbursement) with مصارف (expenses/banks).
+
+- Financial Transaction: معاملة مالية
+  Observed STT errors: معاملة مليا.
+
+- Purchase Transaction: عملية شراء
+  Observed STT errors: عملية شرب.
+
+- Deducted / Pending Transaction: عملية مخصومة / عملية معلقة
+  Observed STT errors: العملية زهرة مخصومة، المعاملة مزدهرة كمعلقة.
+
+- Settlement / ATM Cash Audit: التسوية / جرد الماكينة
+  Observed STT errors: نتيجة الجارب، جراد الادارة.
+
+- Transaction Dispute: طلب اعتراض (Dispute / Transaction Dispute)
+
+- Card Retention / Permanent Block: احتجاز الكارت / إيقاف الكارت نهائيًا
+  Observed STT errors: احتكاز الكارت، بنوقف الكارت مهائيا.
+
+- Customer Segment: شريحة العميل
+  Observed STT errors: ريحة حضرتك، شرحتك، الشريحة العاملة.
+
+- Approval Code: كود الموافقة (Approval Code)
+  Observed STT errors: الأبروف الكود، الأبلوف الكود، أبروفل كود، أبروفال كود.
+
+- System Trace Audit Number: STAN
+  Observed STT errors: الستان، الاستان، الستاند، الاسبان.
+
+- Settlements & Disputes Department: إدارة التسويات والاعتراضات
+  Observed STT errors: إدارة التسويات على اعتراض بالبنك.
+
+---
+
+5. DOCUMENTS & VERIFICATION REQUIREMENTS
+
+- Valid National ID: بطاقة رقم قومي سارية
+  Observed STT errors: بطاقة تقام قاوم سارية، بطاقة تقام طاومة سهرية، بتاكد رقم قومي تبقى سريع، صورة البطاة.
+
+- Recent Salary Certificate: خطاب مفردات مرتب حديث (HR Letter)
+  Observed STT errors: خطاب مفردات مراتب حديث، الخطب مفردات مرتبة بحديث، الخطاب المفروض مرتب حديث.
+
+- Proof of Employment: مستند إثبات عمل
+  Observed STT errors: مستمرة اسبات عمل، مساند إسهال إثبات عمل.
+
+- Recent Utility Bill: فاتورة مرافق حديثة
+  Observed STT errors: فقطورة مرافق حديثة.
+
+- ATM Receipt: إيصال الماكينة
+  Observed STT errors: الإصار، إصال، الإصالة.
+
+- Verification Data: مراجعة البيانات / تاريخ الميلاد
+  Observed STT errors: شوية ديانات، مراجعة البنات، مراجعة البانت، تاريش الميلاد، تاريخ الملاد.

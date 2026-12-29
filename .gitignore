@@ -229,6 +229,9 @@ node_modules/
 
 # Call recordings & local data
 data/
+audio_testing/
+result.json
+asr_out.json
 *.wav
 *.mp3
 *.m4a
@@ -239,7 +242,9 @@ data/
 .DS_Store
 
 # seed data
-cli/ 
+cli/
 
-# tests file
-tests/
+# RAQEEB RAG
+!ai/rag/data/
+ai/rag/data/index/
+.cache/

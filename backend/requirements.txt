@@ -11,3 +11,8 @@ alembic
 PyJWT>=2.9.0
 argon2-cffi>=23.1.0
 python-multipart>=0.0.9
+
+langgraph
+redis
+av
+numpy
