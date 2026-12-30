@@ -85,6 +85,7 @@ def run_audio_pipeline(
                 agent_id=aligned.agent_id,
                 duration=aligned.duration,
                 language=aligned.language,
+                raw_text=asr_output.raw_text,
                 speaker_map={},
                 segments=[
                     JudgedSegment(
@@ -114,6 +115,7 @@ def run_audio_pipeline(
             gemini_api_key=gemini_api_key,
             timeout=timeout,
         )
+        judged.raw_text = asr_output.raw_text
         judged.timings = {
             "asr_and_diarization_parallel_seconds": parallel_elapsed,
             "alignment_seconds": align_elapsed,

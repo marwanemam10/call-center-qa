@@ -13,18 +13,18 @@ import httpx
 from dotenv import load_dotenv
 from pydantic import ValidationError
 
-from ai.agents.models.audio_agents.audio_models import PROVIDERS
-from ai.agents.sop_compliance.models import (
+from ai.agents.models.audio_agents.Providers import PROVIDERS
+from ai.SOP_Compliance_RAG_Agent.sop_compliance.schemas import (
     PROMPT_VERSION,
     ComplianceResult,
     ItemComplianceResult,
     LLMComplianceOutput,
     map_checklist_group,
 )
-from ai.agents.sop_compliance.verify import check_completeness, verify_and_finalize
-from ai.rag.pipeline import AgentInput
+from ai.SOP_Compliance_RAG_Agent.sop_compliance.verify import check_completeness, verify_and_finalize
+from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput
 
-_PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / f"system_{PROMPT_VERSION}.md"
+_PROMPT_PATH = Path(__file__).resolve().parents[2] / "agents" / "prompts" / "sop_compliance_prompts" / f"system_{PROMPT_VERSION}.md"
 _DEFAULT_LOG_DIR = Path(__file__).resolve().parent / "logs"
 
 _CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)

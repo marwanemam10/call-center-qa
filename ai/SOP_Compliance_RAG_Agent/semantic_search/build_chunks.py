@@ -5,7 +5,7 @@ import argparse
 from collections import Counter
 from pathlib import Path
 
-from ai.rag.chunker import chunk_kb, load_kb, write_jsonl
+from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import chunk_kb, load_kb, write_jsonl
 
 DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 DEFAULT_OUT_DIR = Path("ai/rag/data")

@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 
-from ai.agents.models.audio_agents.audio_models import PROVIDERS
+from ai.agents.models.audio_agents.Providers import PROVIDERS
 from ai.audio.schemas import (
     AlignedSegment,
     AlignedTranscript,

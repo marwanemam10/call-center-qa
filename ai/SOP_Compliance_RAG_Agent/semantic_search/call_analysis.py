@@ -10,9 +10,9 @@ from typing import Any, Literal
 import numpy as np
 from pydantic import BaseModel, Field
 
-from ai.rag.checklist import ChecklistItem
-from ai.rag.chunker import load_kb
-from ai.rag.index import Embedder, KBIndex, l2_normalize
+from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import ChecklistItem
+from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import load_kb
+from ai.SOP_Compliance_RAG_Agent.semantic_search.index import Embedder, KBIndex, l2_normalize
 
 DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 DEFAULT_WINDOW_SIZE = int(os.environ.get("RAQEEB_WINDOW_SIZE", "12"))
@@ -708,8 +708,8 @@ def evaluate_sample_calls(
     stride: int | None = None,
 ) -> dict[str, Any]:
     """Evaluate all sample calls in `samples_dir` that have a matching *.expected.json."""
-    from ai.rag.bundle import get_sop_bundle
-    from ai.rag.checklist import build_checklist
+    from ai.SOP_Compliance_RAG_Agent.semantic_search.bundle import get_sop_bundle
+    from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import build_checklist
 
     embedder = index._get_embedder()
     rows: list[dict[str, Any]] = []

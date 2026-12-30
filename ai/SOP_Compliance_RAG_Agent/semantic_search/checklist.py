@@ -5,8 +5,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from ai.rag.bundle import SOPBundle
-from ai.rag.statuses import (
+from ai.SOP_Compliance_RAG_Agent.semantic_search.bundle import SOPBundle
+from ai.SOP_Compliance_RAG_Agent.semantic_search.statuses import (
     AnswerType,
     allowed_statuses_for,
     compliant_status_for,

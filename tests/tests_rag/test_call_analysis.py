@@ -1,11 +1,11 @@
-"""Tests for ai.rag.call_analysis (using FakeEmbedder, zero network calls)."""
+"""Tests for ai.SOP_Compliance_RAG_Agent.semantic_search.call_analysis (using FakeEmbedder, zero network calls)."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from ai.rag.bundle import get_sop_bundle
-from ai.rag.call_analysis import (
+from ai.SOP_Compliance_RAG_Agent.semantic_search.bundle import get_sop_bundle
+from ai.SOP_Compliance_RAG_Agent.semantic_search.call_analysis import (
     EVIDENCE_DISCLAIMER,
     compare_with_expected,
     guess_category,
@@ -14,9 +14,9 @@ from ai.rag.call_analysis import (
     match_evidence,
     match_facts,
 )
-from ai.rag.checklist import build_checklist
-from ai.rag.index import KBIndex, build_index
-from ai.rag.tests.test_index import FakeEmbedder
+from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import build_checklist
+from ai.SOP_Compliance_RAG_Agent.semantic_search.index import KBIndex, build_index
+from tests.tests_rag.test_index import FakeEmbedder
 
 CALL_1_PATH = Path("ai/demo/samples/call-1.json")
 CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")

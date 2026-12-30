@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ai.rag.pipeline import AgentInput, prepare_agent_input
+from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput, prepare_agent_input
 
 DEFAULT_CALL_PATH = Path("ai/demo/samples/call-1.json")
 DEFAULT_OUT_DIR = Path("ai/rag/examples")
