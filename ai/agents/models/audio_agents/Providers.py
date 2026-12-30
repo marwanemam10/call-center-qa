@@ -24,4 +24,9 @@ PROVIDERS = {
         "env_key": "DEEPINFRA_API_KEY",
         "default_model": "nvidia/Nemotron-3-Diarization",
     },
+    "deepinfra_embeddings": {
+        "url": "https://api.deepinfra.com/v1/openai/embeddings",
+        "env_key": "DEEPINFRA_API_KEY",
+        "default_model": "BAAI/bge-m3",
+    },
 }

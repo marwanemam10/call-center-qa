@@ -1,6 +1,6 @@
 """Agent 1: SOP Compliance Judge for RAQEEB."""
-from ai.agents.sop_compliance.agent import EnvLLMClient, LLMClient, run_agent1
-from ai.agents.sop_compliance.models import (
+from ai.SOP_Compliance_RAG_Agent.sop_compliance.agent import EnvLLMClient, LLMClient, run_agent1
+from ai.SOP_Compliance_RAG_Agent.sop_compliance.schemas import (
     PROMPT_VERSION,
     ComplianceResult,
     EvidenceQuote,

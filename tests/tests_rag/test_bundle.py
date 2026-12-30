@@ -1,17 +1,17 @@
-"""Tests for ai.rag.bundle."""
+"""Tests for ai.SOP_Compliance_RAG_Agent.semantic_search.bundle."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
 
-from ai.rag.bundle import (
+from ai.SOP_Compliance_RAG_Agent.semantic_search.bundle import (
     SOPBundle,
     UnknownCategoryError,
     get_sop_bundle,
     list_kb_keys,
 )
-from ai.rag.chunker import load_kb
+from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import load_kb
 
 KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 

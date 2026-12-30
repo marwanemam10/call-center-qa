@@ -6,6 +6,10 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from ai.agents.models.audio_agents.Providers import PROVIDERS
+
+DEFAULT_EMBED_MODEL = PROVIDERS["deepinfra_embeddings"]["default_model"]
+
 
 class RAGConfig(BaseModel):
     """Single source of truth for RAG & call-analysis settings."""
@@ -17,7 +21,7 @@ class RAGConfig(BaseModel):
     samples_dir: Path = Path("ai/demo/samples")
 
     embed_backend: str = os.environ.get("RAQEEB_EMBED_BACKEND", "deepinfra")
-    embed_model: str = os.environ.get("RAQEEB_EMBED_MODEL", "BAAI/bge-m3")
+    embed_model: str = os.environ.get("RAQEEB_EMBED_MODEL", DEFAULT_EMBED_MODEL)
 
     window_size: int = int(os.environ.get("RAQEEB_WINDOW_SIZE", "12"))
     window_stride: int = int(os.environ.get("RAQEEB_WINDOW_STRIDE", "6"))
@@ -33,7 +37,7 @@ def get_config() -> RAGConfig:
     """Return a fresh RAGConfig reading current environment variables."""
     return RAGConfig(
         embed_backend=os.environ.get("RAQEEB_EMBED_BACKEND", "deepinfra"),
-        embed_model=os.environ.get("RAQEEB_EMBED_MODEL", "BAAI/bge-m3"),
+        embed_model=os.environ.get("RAQEEB_EMBED_MODEL", DEFAULT_EMBED_MODEL),
         window_size=int(os.environ.get("RAQEEB_WINDOW_SIZE", "12")),
         window_stride=int(os.environ.get("RAQEEB_WINDOW_STRIDE", "6")),
         evidence_top_n=int(os.environ.get("RAQEEB_EVIDENCE_TOP_N", "2")),

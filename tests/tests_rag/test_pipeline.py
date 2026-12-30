@@ -1,13 +1,13 @@
-"""Tests for ai.rag.pipeline (resolution order, mismatch, unknown names, AgentInput)."""
+"""Tests for ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline (resolution order, mismatch, unknown names, AgentInput)."""
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from ai.rag.config import RAGConfig
-from ai.rag.index import KBIndex, build_index
-from ai.rag.pipeline import AgentInput, prepare_agent_input
-from ai.rag.tests.test_index import FakeEmbedder
+from ai.SOP_Compliance_RAG_Agent.semantic_search.config import RAGConfig
+from ai.SOP_Compliance_RAG_Agent.semantic_search.index import KBIndex, build_index
+from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput, prepare_agent_input
+from tests.tests_rag.test_index import FakeEmbedder
 
 CALL_1_PATH = Path("ai/demo/samples/call-1.json")
 CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")

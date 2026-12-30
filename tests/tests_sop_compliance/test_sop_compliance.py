@@ -7,18 +7,18 @@ from typing import Any
 
 import pytest
 
-from ai.agents.sop_compliance import ComplianceResult, run_agent1
-from ai.agents.sop_compliance.models import map_checklist_group
-from ai.agents.sop_compliance.verify import (
+from ai.SOP_Compliance_RAG_Agent.sop_compliance import ComplianceResult, run_agent1
+from ai.SOP_Compliance_RAG_Agent.sop_compliance.schemas import map_checklist_group
+from ai.SOP_Compliance_RAG_Agent.sop_compliance.verify import (
     check_completeness,
     normalize_arabic,
     parse_arabic_numbers,
     verify_quote_in_turn,
 )
-from ai.rag.bundle import get_sop_bundle
-from ai.rag.call_analysis import Call, CallTurn, CategoryGuessResult
-from ai.rag.checklist import build_checklist, render_checklist_for_prompt
-from ai.rag.pipeline import AgentInput
+from ai.SOP_Compliance_RAG_Agent.semantic_search.bundle import get_sop_bundle
+from ai.SOP_Compliance_RAG_Agent.semantic_search.call_analysis import Call, CallTurn, CategoryGuessResult
+from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import build_checklist, render_checklist_for_prompt
+from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput
 
 
 class FakeLLMClient:

@@ -1,7 +1,7 @@
-"""Tests for ai.rag.taxonomy."""
+"""Tests for ai.SOP_Compliance_RAG_Agent.semantic_search.taxonomy."""
 from __future__ import annotations
 
-from ai.rag.taxonomy import (
+from ai.SOP_Compliance_RAG_Agent.semantic_search.taxonomy import (
     CSVTaxonomy,
     category_of,
     kb_keys_for_category,

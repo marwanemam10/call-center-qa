@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 
-from ai.agents.models.audio_agents.audio_models import PROVIDERS
+from ai.agents.models.audio_agents.Providers import PROVIDERS
 
 logger = logging.getLogger(__name__)
 

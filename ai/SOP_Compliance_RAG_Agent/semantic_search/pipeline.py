@@ -6,8 +6,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from ai.rag.bundle import get_sop_bundle, list_kb_keys
-from ai.rag.call_analysis import (
+from ai.SOP_Compliance_RAG_Agent.semantic_search.bundle import get_sop_bundle, list_kb_keys
+from ai.SOP_Compliance_RAG_Agent.semantic_search.call_analysis import (
     Call,
     CategoryGuessResult,
     ChecklistEvidence,
@@ -17,10 +17,10 @@ from ai.rag.call_analysis import (
     match_evidence,
     match_facts,
 )
-from ai.rag.checklist import ChecklistItem, build_checklist, render_checklist_for_prompt
-from ai.rag.config import RAGConfig, get_config
-from ai.rag.index import KBIndex
-from ai.rag.taxonomy import (
+from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import ChecklistItem, build_checklist, render_checklist_for_prompt
+from ai.SOP_Compliance_RAG_Agent.semantic_search.config import RAGConfig, get_config
+from ai.SOP_Compliance_RAG_Agent.semantic_search.index import KBIndex
+from ai.SOP_Compliance_RAG_Agent.semantic_search.taxonomy import (
     CSVTaxonomy,
     TaxonomyStore,
     kb_keys_for_category,

@@ -1,4 +1,4 @@
-"""Tests for ai.rag.index."""
+"""Tests for ai.SOP_Compliance_RAG_Agent.semantic_search.index."""
 from __future__ import annotations
 
 import hashlib
@@ -10,7 +10,7 @@ import httpx
 import numpy as np
 import pytest
 
-from ai.rag.index import (
+from ai.SOP_Compliance_RAG_Agent.semantic_search.index import (
     DeepInfraEmbedder,
     Hit,
     KBIndex,
@@ -116,7 +116,7 @@ def test_stale_index_raises(tmp_path: Path):
 
 
 def test_deepinfra_missing_key_raises(monkeypatch):
-    monkeypatch.setattr("ai.rag.index.load_dotenv", lambda: False)
+    monkeypatch.setattr("ai.SOP_Compliance_RAG_Agent.semantic_search.index.load_dotenv", lambda: False)
     monkeypatch.delenv("DEEPINFRA_API_KEY", raising=False)
     monkeypatch.delenv("RAQEEB_EMBED_BACKEND", raising=False)
     with pytest.raises(ValueError, match="DEEPINFRA_API_KEY"):

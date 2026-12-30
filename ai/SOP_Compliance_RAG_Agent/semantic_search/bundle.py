@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from ai.rag.chunker import load_kb
+from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import load_kb
 
 DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 

@@ -1,11 +1,11 @@
-"""Tests for ai.rag.checklist."""
+"""Tests for ai.SOP_Compliance_RAG_Agent.semantic_search.checklist."""
 from __future__ import annotations
 
 from pathlib import Path
 
-from ai.rag.bundle import get_sop_bundle, list_kb_keys
-from ai.rag.checklist import ChecklistItem, build_checklist, render_checklist_for_prompt
-from ai.rag.statuses import ALLOWED_STATUSES, COMPLIANT_STATUS, STATUS_DEFINITIONS
+from ai.SOP_Compliance_RAG_Agent.semantic_search.bundle import get_sop_bundle, list_kb_keys
+from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import ChecklistItem, build_checklist, render_checklist_for_prompt
+from ai.SOP_Compliance_RAG_Agent.semantic_search.statuses import ALLOWED_STATUSES, COMPLIANT_STATUS, STATUS_DEFINITIONS
 
 KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 

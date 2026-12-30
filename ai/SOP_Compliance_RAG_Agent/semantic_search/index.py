@@ -13,9 +13,10 @@ import httpx
 import numpy as np
 from dotenv import load_dotenv
 
-DEFAULT_MODEL = "BAAI/bge-m3"
+from ai.agents.models.audio_agents.Providers import PROVIDERS
+
+DEFAULT_MODEL = PROVIDERS["deepinfra_embeddings"]["default_model"]
 DEFAULT_BACKEND = "deepinfra"
-DEFAULT_DEEPINFRA_URL = "https://api.deepinfra.com/v1/openai/embeddings"
 DEFAULT_CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
 DEFAULT_INDEX_DIR = Path("ai/rag/data/index")
 DEFAULT_CACHE_DIR = DEFAULT_INDEX_DIR / "cache"
@@ -88,6 +89,7 @@ class SentenceTransformerEmbedder:
 
     def _get_model(self) -> Any:
         if self._model is None:
+            # pyrefly: ignore[missing-import]
             from sentence_transformers import SentenceTransformer
 
             self._model = SentenceTransformer(self.model_name, device=self.device)
@@ -126,12 +128,14 @@ class DeepInfraEmbedder:
         repo_root = Path(__file__).resolve().parents[2]
         load_dotenv(repo_root / ".env", override=False)
         load_dotenv(repo_root / "backend" / ".env", override=False)
-        self.model_name = model_name or os.environ.get("RAQEEB_EMBED_MODEL", DEFAULT_MODEL)
-        self.api_url = api_url or os.environ.get("RAQEEB_EMBED_API_URL", DEFAULT_DEEPINFRA_URL)
-        self._api_key = api_key if api_key is not None else os.environ.get("DEEPINFRA_API_KEY", "")
+        cfg = PROVIDERS["deepinfra_embeddings"]
+        env_key = cfg["env_key"]
+        self.model_name = model_name or os.environ.get("RAQEEB_EMBED_MODEL", cfg["default_model"])
+        self.api_url = api_url or os.environ.get("RAQEEB_EMBED_API_URL", cfg["url"])
+        self._api_key = api_key if api_key is not None else os.environ.get(env_key, "")
         if not self._api_key:
             raise ValueError(
-                "DEEPINFRA_API_KEY is missing. Set it in your environment or .env file."
+                f"{env_key} is missing. Set it in your environment or .env file."
             )
         self.cache_dir = cache_dir
         self.batch_size = batch_size

@@ -1,12 +1,12 @@
-"""Tests for ai.rag.chunker and ai.rag.build_chunks."""
+"""Tests for ai.SOP_Compliance_RAG_Agent.semantic_search.chunker and ai.SOP_Compliance_RAG_Agent.semantic_search.build_chunks."""
 from __future__ import annotations
 
 import csv
 from collections import Counter
 from pathlib import Path
 
-from ai.rag.build_chunks import build_chunks
-from ai.rag.chunker import chunk_kb, load_kb
+from ai.SOP_Compliance_RAG_Agent.semantic_search.build_chunks import build_chunks
+from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import chunk_kb, load_kb
 
 KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 TAXONOMY_PATH = Path("ai/kb/seed_ticket_taxonomy.csv")

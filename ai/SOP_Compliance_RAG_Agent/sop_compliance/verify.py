@@ -9,15 +9,15 @@ from typing import Any
 
 import yaml
 
-from ai.agents.sop_compliance.models import (
+from ai.SOP_Compliance_RAG_Agent.sop_compliance.schemas import (
     ComplianceResult,
     EvidenceQuote,
     ExtraFactResult,
     ItemComplianceResult,
     OrderCheckResult,
 )
-from ai.rag.checklist import ChecklistItem
-from ai.rag.pipeline import AgentInput
+from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import ChecklistItem
+from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput
 
 _DEFAULT_KB_PATH = Path(__file__).resolve().parents[2] / "kb" / "raqeeb_kb.yaml"
 

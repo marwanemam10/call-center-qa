@@ -11,7 +11,7 @@ call-center-qa/
 ├── ai/                         # AI pipelines, audio processing, agents, prompts & QA logic
 │   ├── agents/
 │   │   ├── models/
-│   │   │   └── audio_agents/   # ASR & audio agent model wrappers (e.g. audio_models.py)
+│   │   │   └── audio_agents/   # ASR & audio agent model wrappers (e.g. Providers.py)
 │   │   └── prompts/
 │   │       ├── audio_prompts/  # Prompts for Gemini & Whisper ASR pipelines
 │   │       └── supervisor.md   # Supervisor agent prompt

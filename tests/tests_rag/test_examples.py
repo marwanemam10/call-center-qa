@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ai.rag.pipeline import AgentInput
+from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput
 
 EXAMPLES_DIR = Path("ai/rag/examples")
 

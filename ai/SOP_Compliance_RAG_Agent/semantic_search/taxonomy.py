@@ -7,8 +7,8 @@ from typing import Protocol
 
 from pydantic import BaseModel, Field
 
-from ai.rag.call_analysis import normalize_arabic
-from ai.rag.chunker import load_kb
+from ai.SOP_Compliance_RAG_Agent.semantic_search.call_analysis import normalize_arabic
+from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import load_kb
 
 DEFAULT_TAXONOMY_PATH = Path("ai/kb/seed_ticket_taxonomy.csv")
 DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")

@@ -1,18 +1,18 @@
-"""Tests for ai.rag.eval (leakage check, query set invariants, and eval pipeline)."""
+"""Tests for ai.SOP_Compliance_RAG_Agent.semantic_search.eval (leakage check, query set invariants, and eval pipeline)."""
 from __future__ import annotations
 
 from collections import Counter
 from pathlib import Path
 
-from ai.rag.bundle import list_kb_keys
-from ai.rag.eval.check_leakage import find_leakages
-from ai.rag.eval.eval_retrieval import (
+from ai.SOP_Compliance_RAG_Agent.semantic_search.bundle import list_kb_keys
+from ai.SOP_Compliance_RAG_Agent.semantic_search.eval.check_leakage import find_leakages
+from ai.SOP_Compliance_RAG_Agent.semantic_search.eval.eval_retrieval import (
     evaluate_index,
     load_queries,
     make_variant_index,
 )
-from ai.rag.index import load_chunks
-from ai.rag.tests.test_index import FakeEmbedder
+from ai.SOP_Compliance_RAG_Agent.semantic_search.index import load_chunks
+from tests.tests_rag.test_index import FakeEmbedder
 
 KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
