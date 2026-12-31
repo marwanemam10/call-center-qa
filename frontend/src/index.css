@@ -1,0 +1,466 @@
+@import "tailwindcss";
+@import "./styles/theme.css";
+
+@theme inline {
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Arabic', 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Sans Arabic', ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--surface-page);
+    color: var(--text-900);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--surface-page);
+    color: var(--text-900);
+    overflow-x: hidden;
+  }
+
+  * {
+    border-color: var(--border-subtle);
+  }
+
+  /* Data tables: give cells breathing room so columns never touch. On
+     narrow screens keep cells on one line and let the .overflow-x-auto
+     wrapper scroll horizontally instead of squashing the columns. */
+  .overflow-x-auto > table th,
+  .overflow-x-auto > table td {
+    padding-right: 0.75rem;
+  }
+
+  @media (max-width: 767px) {
+    .overflow-x-auto > table th,
+    .overflow-x-auto > table td {
+      white-space: nowrap;
+    }
+  }
+
+  .overflow-x-auto > table th:last-child,
+  .overflow-x-auto > table td:last-child {
+    padding-right: 0;
+  }
+
+  /* Tailwind v4 resets buttons to the default cursor; show a pointer on
+     anything clickable. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  select,
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+
+  /* Visible keyboard focus ring on every control (mouse clicks don't show it). */
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Respect the OS "reduce motion" setting. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--text-300);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-400);
+}
+
+@keyframes splashEnter {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes splashProgress {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.splash-enter {
+  animation: splashEnter 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.splash-progress {
+  animation: splashProgress 1.95s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* ---------- Landing page motion ----------
+   Entrance (hero) waits for .landing-ready; sections reveal on scroll via
+   [data-reveal] + .is-visible. --d sets a per-element stagger delay.
+   Ease-out curve: elements decelerate as they arrive. */
+@keyframes landing-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes landing-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.landing-enter {
+  opacity: 0;
+}
+
+.landing-ready .landing-enter {
+  animation: landing-fade-up 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+
+.landing-bar {
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+[dir='rtl'] .landing-bar {
+  transform-origin: right center;
+}
+
+.landing-ready .landing-bar {
+  animation: landing-bar-grow 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both;
+}
+
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms),
+    transform 700ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms);
+}
+
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+/* 3D pop-out hover (see src/pages/Landing/Tilt.tsx). */
+.tilt {
+  position: relative;
+  transform-style: preserve-3d;
+  transition:
+    transform 500ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 300ms ease-out;
+}
+
+.tilt.is-tilting {
+  z-index: 2;
+  transition:
+    transform 120ms ease-out,
+    box-shadow 300ms ease-out;
+  box-shadow:
+    0 30px 60px -15px rgba(52, 10, 14, 0.35),
+    0 12px 24px -12px rgba(52, 10, 14, 0.25);
+}
+
+[data-theme='dark'] .tilt.is-tilting {
+  box-shadow:
+    0 30px 60px -15px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(224, 160, 167, 0.45);
+}
+
+.tilt-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  z-index: -1; /* behind the content, above the card background while tilting */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(129, 129, 93, 0.16), transparent 60%);
+}
+
+[data-theme='dark'] .tilt-glare {
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.12), transparent 60%);
+}
+
+.tilt.is-tilting .tilt-glare {
+  opacity: 1;
+}
+
+.tilt-pop,
+.tilt-pop-sm {
+  transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tilt.is-tilting .tilt-pop {
+  transform: translateZ(45px);
+}
+
+.tilt.is-tilting .tilt-pop-sm {
+  transform: translateZ(22px);
+}
+
+.landing-card {
+  box-shadow: var(--shadow-card);
+}
+
+/* ---------- Dashboard-wide motion ----------
+   .page-enter wraps each dashboard page (DashboardLayout, keyed by route), so
+   these replay on every navigation. Stat-card tilt + count-up live in
+   src/hooks/useDashboardMotion.ts. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Page sections rise in one after another. */
+.page-enter > * > * {
+  animation: landing-fade-up 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.page-enter > * > *:nth-child(2) { animation-delay: 70ms; }
+.page-enter > * > *:nth-child(3) { animation-delay: 140ms; }
+.page-enter > * > *:nth-child(4) { animation-delay: 210ms; }
+.page-enter > * > *:nth-child(5) { animation-delay: 280ms; }
+.page-enter > * > *:nth-child(n + 6) { animation-delay: 350ms; }
+
+/* Cards inside a section's grid (stat rows) cascade in too. */
+.page-enter > * > section.grid > * {
+  animation: pop-in 550ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.page-enter > * > section.grid > *:nth-child(2) { animation-delay: 60ms; }
+.page-enter > * > section.grid > *:nth-child(3) { animation-delay: 120ms; }
+.page-enter > * > section.grid > *:nth-child(4) { animation-delay: 180ms; }
+.page-enter > * > section.grid > *:nth-child(5) { animation-delay: 240ms; }
+.page-enter > * > section.grid > *:nth-child(n + 6) { animation-delay: 300ms; }
+
+/* Table rows appear one after another (opacity only: transforms break table layout). */
+.page-enter tbody tr {
+  animation: fade-in 400ms ease-out both;
+}
+.page-enter tbody tr:nth-child(2) { animation-delay: 30ms; }
+.page-enter tbody tr:nth-child(3) { animation-delay: 60ms; }
+.page-enter tbody tr:nth-child(4) { animation-delay: 90ms; }
+.page-enter tbody tr:nth-child(5) { animation-delay: 120ms; }
+.page-enter tbody tr:nth-child(6) { animation-delay: 150ms; }
+.page-enter tbody tr:nth-child(7) { animation-delay: 180ms; }
+.page-enter tbody tr:nth-child(8) { animation-delay: 210ms; }
+.page-enter tbody tr:nth-child(n + 9) { animation-delay: 240ms; }
+
+/* Dialogs: backdrop fades, panel pops. Dropdowns and toasts slide in. */
+[role='dialog'] {
+  animation: fade-in 200ms ease-out both;
+}
+[role='dialog'] > * {
+  animation: pop-in 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.dropdown-enter {
+  transform-origin: top right;
+  animation: pop-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.toast-enter {
+  animation: toast-in 350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Press feedback on every enabled button. */
+button:not(:disabled):active {
+  scale: 0.97;
+}
+
+/* Stat cards tagged by useDashboardMotion share the landing tilt styles. */
+[data-tilt] {
+  position: relative;
+  transform-style: preserve-3d;
+  transition:
+    transform 500ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 300ms ease-out;
+}
+[data-tilt].is-tilting {
+  z-index: 2;
+  transition:
+    transform 120ms ease-out,
+    box-shadow 300ms ease-out;
+  /* !important: the cards set their resting shadow inline */
+  box-shadow:
+    0 24px 48px -14px rgba(52, 10, 14, 0.35),
+    0 10px 20px -10px rgba(52, 10, 14, 0.25) !important;
+}
+[data-theme='dark'] [data-tilt].is-tilting {
+  box-shadow:
+    0 24px 48px -14px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(224, 160, 167, 0.45) !important;
+}
+[data-tilt]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(129, 129, 93, 0.16), transparent 60%);
+}
+[data-theme='dark'] [data-tilt]::after {
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.12), transparent 60%);
+}
+[data-tilt].is-tilting::after {
+  opacity: 1;
+}
+
+/* ---------- Audit sheet ----------
+   Headings, figures and column heads are set in mono; everything sits on flat
+   paper with hairline rules. No gradients or glows at rest. */
+h1,
+h2,
+h3 {
+  font-family: var(--font-mono);
+  letter-spacing: -0.03em;
+}
+/* JetBrains Mono has no Arabic, and its wide space leaves gaps between Arabic words. */
+[dir='rtl'] :is(h1, h2, h3) {
+  font-family: 'IBM Plex Sans Arabic', var(--font-sans);
+  letter-spacing: 0;
+}
+.text-2xl.font-bold,
+.text-3xl.font-bold {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+table {
+  font-variant-numeric: tabular-nums;
+}
+.overflow-x-auto > table thead tr {
+  border-bottom: 1.5px solid var(--text-950);
+}
+
+/* Sidebar: solid brand burgundy in both themes, active page is a paper tab. */
+.app-sidebar {
+  position: relative;
+  --surface-chrome: #340a0e;
+  --surface-muted: #4a151b;
+  --surface-hover: #4a151b;
+  --border-subtle: #56222a;
+  --text-500: #cdb3b6;
+  --text-700: #eadcde;
+  --text-900: #ffffff;
+  --text-950: #ffffff;
+  --primary-600: #ffffff;
+  --danger-bg: #f2f2f2;
+  --danger-fg: #340a0e;
+}
+.on-burgundy :focus-visible,
+.app-sidebar :focus-visible,
+.listening-room :focus-visible {
+  outline-color: #f2f2f2;
+}
+
+/* Cards: border responds on hover. */
+main .rounded-2xl.border {
+  transition: border-color 250ms ease-out, box-shadow 250ms ease-out;
+}
+[data-theme='dark'] main .rounded-2xl.border:hover {
+  border-color: var(--border-default);
+}
+
+/* Listening room: call detail. Always dark burgundy, whatever the theme. */
+.listening-room {
+  --room-line: #56222a;
+  --room-muted: #cdb3b6;
+  --lane-agent: #f2f2f2;
+  --lane-customer: #b9b98f;
+  background: #340a0e;
+  color: #f2f2f2;
+}
+.wave-seek:focus-within {
+  outline: 2px solid #f2f2f2;
+  outline-offset: 4px;
+}
+
+/* Reduced motion: show the final state immediately. */
+@media (prefers-reduced-motion: reduce) {
+  .landing-enter,
+  .landing-bar,
+  [data-reveal],
+  .page-enter > * > *,
+  .page-enter > * > section.grid > *,
+  .page-enter tbody tr,
+  [role='dialog'],
+  [role='dialog'] > *,
+  .dropdown-enter,
+  .toast-enter {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+
+  button:not(:disabled):active {
+    scale: none;
+  }
+}

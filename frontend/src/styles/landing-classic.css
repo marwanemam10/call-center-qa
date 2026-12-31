@@ -1,0 +1,216 @@
+/*
+ * Landing page colors, frozen at the version before the Dark Neon redesign
+ * (commit cfc4cc2: burgundy-led palette). Scoped to .landing-classic so the
+ * landing page keeps its previous look while the rest of the app uses
+ * theme.css. Generated from that commit's theme.css with the selectors
+ * scoped; to drop it, remove this file's import and the class.
+ */
+:root[data-theme="light"] .landing-classic {
+  /* Neutral Text Scale (WCAG AA high contrast on #f2f2f2 and #ffffff) */
+  --text-50: #f7f7f8;
+  --text-100: #e6e7eb;
+  --text-200: #d1d4dc;
+  --text-300: #b2b7c4;
+  --text-400: #646b7d; /* was #878ea0: raised to ~4.5:1 contrast */
+  --text-500: #5f6678;
+  --text-600: #484e5e;
+  --text-700: #343947;
+  --text-800: #212530;
+  --text-900: #11141c;
+  --text-950: #07090f;
+
+  /* Background Scale anchored to #f2f2f2 */
+  --background-50: #f2f2f2;
+  --background-100: #e6e6e6;
+  --background-200: #d4d4d4;
+  --background-300: #b8b8b8;
+  --background-400: #999999;
+  --background-500: #7a7a7a;
+  --background-600: #5c5c5c;
+  --background-700: #404040;
+  --background-800: #262626;
+  --background-900: #141414;
+  --background-950: #0a0a0a;
+
+  /* Primary (dominant): Burgundy #340A0E */
+  --primary-50: #f9f0f1;
+  --primary-100: #f2e1e3;
+  --primary-200: #dfb8bc;
+  --primary-300: #b87077;
+  --primary-400: #732930;
+  --primary-500: #340A0E;
+  --primary-600: #2a080b;
+  --primary-700: #200608;
+  --primary-800: #160406;
+  --primary-900: #0d0203;
+  --primary-950: #060101;
+
+  /* Secondary: Deep Navy #020c45 */
+  --secondary-50: #eef0f7;
+  --secondary-100: #d9ddec;
+  --secondary-200: #b3bcda;
+  --secondary-300: #7f8ab8;
+  --secondary-400: #3a4887;
+  --secondary-500: #020c45;
+  --secondary-600: #020a3a;
+  --secondary-700: #01082e;
+  --secondary-800: #010520;
+  --secondary-900: #000314;
+  --secondary-950: #00020a;
+
+  /* Accent: Muted Olive Green (#81815D) */
+  --accent-50: #f4f4ef;
+  --accent-100: #e8e8de;
+  --accent-200: #d0d0bc;
+  --accent-300: #b2b293;
+  --accent-400: #999974;
+  --accent-500: #81815D;
+  --accent-600: #6b6b4c;
+  --accent-700: #55553b;
+  --accent-800: #3f3f2b;
+  --accent-900: #29291c;
+  --accent-950: #14140e;
+
+  /* Semantic Surfaces */
+  --surface-page: #f2f2f2;
+  --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-muted: #eaeaea;
+  --surface-hover: #f9f0f1;
+  --border-subtle: #e2e4ea;
+  --border-default: #cfd3dd;
+  --shadow-card: 0 1px 3px rgba(52, 10, 14, 0.06), 0 1px 2px rgba(52, 10, 14, 0.04);
+  --shadow-elevated: 0 12px 28px -6px rgba(52, 10, 14, 0.14), 0 4px 10px -2px rgba(52, 10, 14, 0.06);
+  /* Status colors, built only from the brand palette:
+     success = olive #81815D, warning = light burgundy, danger = burgundy #340A0E,
+     info = navy #020c45. *-fg is text/icon color, *-bg a tint, *-solid a dot/fill. */
+  --success-fg: #55553b;
+  --success-bg: rgba(129, 129, 93, 0.14);
+  --success-border: rgba(129, 129, 93, 0.4);
+  --success-solid: #81815D;
+  --warning-fg: #8c3a43;
+  --warning-bg: rgba(184, 112, 119, 0.13);
+  --warning-border: rgba(184, 112, 119, 0.45);
+  --warning-solid: #b87077;
+  --danger-fg: #340A0E;
+  --danger-bg: rgba(52, 10, 14, 0.1);
+  --danger-border: rgba(52, 10, 14, 0.35);
+  --danger-solid: #340A0E;
+  --info-fg: #020c45;
+  --info-bg: rgba(52, 10, 14, 0.08);
+  --info-border: rgba(52, 10, 14, 0.25);
+  --info-solid: #020c45;
+}
+
+:root[data-theme="dark"] .landing-classic {
+  --text-50: #07090f;
+  --text-100: #11141c;
+  --text-200: #212530;
+  --text-300: #343947;
+  --text-400: #838a9d; /* was #5f6678: raised to ~4.5:1 contrast */
+  --text-500: #878ea0;
+  --text-600: #a8aebf;
+  --text-700: #c6cbd8;
+  --text-800: #e0e3eb;
+  --text-900: #f2f2f2;
+  --text-950: #ffffff;
+
+  --background-50: #050818;
+  --background-100: #0a102b;
+  --background-200: #131b42;
+  --background-300: #1f2a5c;
+  --background-400: #2f3c75;
+  --background-500: #485691;
+  --background-600: #6b78ad;
+  --background-700: #929cc7;
+  --background-800: #bcc2de;
+  --background-900: #e2e5f2;
+  --background-950: #f2f4fa;
+
+  /* Primary (dominant): Burgundy, lightened so it shows on dark surfaces */
+  --primary-50: #1f080b;
+  --primary-100: #2c0b0f;
+  --primary-200: #3f1016;
+  --primary-300: #5c1820;
+  --primary-400: #852831;
+  --primary-500: #b04a54;
+  --primary-600: #c96b74;
+  --primary-700: #de9299;
+  --primary-800: #edb9be;
+  --primary-900: #f7dce0;
+  --primary-950: #fcf0f2;
+
+  /* Secondary: Deep Navy adapted for dark surfaces */
+  --secondary-50: #081033;
+  --secondary-100: #101b4d;
+  --secondary-200: #1b2a6e;
+  --secondary-300: #2d4094;
+  --secondary-400: #4b61b8;
+  --secondary-500: #5468c0;
+  --secondary-600: #7a8ee0;
+  --secondary-700: #9aaae8;
+  --secondary-800: #bcc7f2;
+  --secondary-900: #dee3f8;
+  --secondary-950: #f0f2fc;
+
+  /* Accent: Muted Olive Green */
+  --accent-50: #171710;
+  --accent-100: #242419;
+  --accent-200: #383827;
+  --accent-300: #525239;
+  --accent-400: #6b6b4c;
+  --accent-500: #81815D;
+  --accent-600: #9c9c74;
+  --accent-700: #b5b592;
+  --accent-800: #cfcfb4;
+  --accent-900: #e7e7d8;
+  --accent-950: #f5f5ef;
+
+  /* Semantic Surfaces */
+  --surface-page: #0f0507;
+  --surface-card: #1a080b;
+  --surface-elevated: #220b0f;
+  --surface-muted: #2a0e12;
+  --surface-hover: #331116;
+  --border-subtle: #3a141a;
+  --border-default: #52202a;
+  --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --shadow-elevated: 0 16px 34px -6px rgba(0, 0, 0, 0.65), 0 6px 14px -2px rgba(0, 0, 0, 0.4);
+  --success-fg: #cfcfb4;
+  --success-bg: rgba(129, 129, 93, 0.2);
+  --success-border: rgba(156, 156, 116, 0.45);
+  --success-solid: #9c9c74;
+  --warning-fg: #de9299;
+  --warning-bg: rgba(201, 107, 116, 0.14);
+  --warning-border: rgba(201, 107, 116, 0.4);
+  --warning-solid: #e3b3b8; /* lighter than danger so the two tiers differ */
+  --danger-fg: #f7dce0;
+  --danger-bg: rgba(133, 40, 49, 0.45);
+  --danger-border: rgba(201, 107, 116, 0.6);
+  --danger-solid: #c96b74;
+  --info-fg: #bcc7f2;
+  --info-bg: rgba(84, 104, 192, 0.18);
+  --info-border: rgba(84, 104, 192, 0.45);
+  --info-solid: #7a8ee0;
+}
+
+/* Hover pop / neon tweaks from the redesign, set back for the landing page. */
+.landing-classic .tilt.is-tilting {
+  box-shadow:
+    0 30px 60px -15px rgba(52, 10, 14, 0.35),
+    0 12px 24px -12px rgba(52, 10, 14, 0.25);
+}
+[data-theme='dark'] .landing-classic .tilt.is-tilting {
+  box-shadow:
+    0 30px 60px -15px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(201, 107, 116, 0.4);
+}
+.landing-classic .tilt-glare {
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(184, 112, 119, 0.22), transparent 60%);
+}
+[data-theme='dark'] .landing-classic main .rounded-2xl.border:hover {
+  border-color: var(--border-subtle);
+}
+.landing-classic [class*='bg-[var(--primary-500)]']:hover {
+  box-shadow: none;
+}

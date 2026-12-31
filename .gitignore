@@ -226,7 +226,6 @@ __marimo__/
 
 # Frontend
 node_modules/
-frontend/
 
 # Call recordings & local data
 data/
