@@ -12,7 +12,7 @@ from ai.SOP_Compliance_RAG_Agent.semantic_search.eval.eval_retrieval import (
     make_variant_index,
 )
 from ai.SOP_Compliance_RAG_Agent.semantic_search.index import load_chunks
-from tests.tests_rag.test_index import FakeEmbedder
+from test_index import FakeEmbedder
 
 KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")

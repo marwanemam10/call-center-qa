@@ -8,24 +8,45 @@ class AgentSummary(BaseModel):
     full_name: str
 
 
-class CallRead(BaseModel):
+class CallTicketSummary(BaseModel):
     id: int
-    agent: AgentSummary
-    ticket_id: int
-    shift_id: int
+    ticket_code: str = Field(examples=["TKT-9064"])
     category: str
     subcategory: str
     is_complaint: bool
-    audio_format: str
+
+
+class CallShiftSummary(BaseModel):
+    id: int
+    name: str
+
+
+class CallRead(BaseModel):
+    id: int
+    call_code: str = Field(examples=["CALL-9064"])
+    agent: AgentSummary
+    ticket: CallTicketSummary
+    shift: CallShiftSummary
+    started_at: datetime
+    business_date: date
     duration_seconds: int
+    analysis_status: str = Field(
+        description="not_sampled, pending, processing, completed or failed"
+    )
+    slot_type: str | None = Field(
+        default=None, description="Selection slot type, null when not sampled"
+    )
+    total_score: float | None = Field(
+        default=None, description="Latest analysis run total score, null until scored"
+    )
+    audio_format: str
     avg_duration_seconds: float | None = Field(
         default=None, description="Average duration of this call type (in seconds)"
     )
     duration_ratio: float | None = Field(
-        description="duration / average duration of the call type (above 1.0 = out of average)"
+        default=None,
+        description="duration / average duration of the call type (above 1.0 = out of average)",
     )
-    started_at: datetime
-    business_date: date
     created_at: datetime
 
 

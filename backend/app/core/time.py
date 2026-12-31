@@ -41,6 +41,28 @@ def time_in_shift_window(start: time, end: time, moment: time) -> bool:
     return moment >= start or moment < end
 
 
+def shift_window_end(business_date: date, start_at: time, end_at: time) -> datetime:
+    """End timestamp (business tz) of the shift window starting on `business_date`.
+
+    Overnight windows (end_at <= start_at, e.g. 16:00 -> 00:00) finish the next day.
+    """
+    end_day = business_date if end_at > start_at else business_date + timedelta(days=1)
+    return datetime.combine(end_day, end_at, tzinfo=get_business_tz())
+
+
+def latest_closed_shift_date(
+    start_at: time, end_at: time, now_utc: datetime
+) -> date | None:
+    """Business date of the most recent closed instance of a daily shift."""
+    now_local = to_business_tz(now_utc)
+    today = now_local.date()
+    for offset in (0, 1):
+        candidate = today - timedelta(days=offset)
+        if shift_window_end(candidate, start_at, end_at) <= now_local:
+            return candidate
+    return None
+
+
 def get_report_week_bounds(target_date: date) -> tuple[date, date]:
     """
     Return (week_start, week_end) for a given date where weeks run Sunday to Saturday.

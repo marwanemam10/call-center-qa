@@ -1,4 +1,5 @@
 from datetime import timedelta
+from operator import sub
 from types import SimpleNamespace
 
 import httpx
@@ -203,7 +204,8 @@ def test_to_call_read_converts_avg_minutes_to_seconds():
         started_at=now,
         business_date=now.date(),
         created_at=now,
-        ticket=SimpleNamespace(subcategory=sub, is_complaint=False),
+        ticket=SimpleNamespace(id=3, subcategory=sub, is_complaint=False),
+        shift=SimpleNamespace(id=1,name="Morning Shift",),
     )
     read = to_call_read(call)
     assert read.duration_seconds == 150

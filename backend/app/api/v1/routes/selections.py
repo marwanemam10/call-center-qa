@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
@@ -27,17 +29,25 @@ def create_selection_run(
     service: SelectionService = Depends(get_selection_service),
 ):
     """Run call selection for a closed shift (the scheduler does this automatically)."""
-    return service.run_for_shift(payload.shift_id, payload.seed)
+    return service.run_for_shift(
+        payload.shift_id, payload.seed, payload.business_date
+    )
 
 
 @router.get("/selection-runs", response_model=Page[SelectionRunRead])
 def list_selection_runs(
     shift_id: int | None = Query(None),
+    business_date: date | None = Query(None),
     run_status: str | None = Query(None, alias="status"),
     pagination: Pagination = Depends(get_pagination),
     service: SelectionService = Depends(get_selection_service),
 ):
-    return service.list_runs(shift_id=shift_id, status=run_status, pagination=pagination)
+    return service.list_runs(
+        shift_id=shift_id,
+        business_date=business_date,
+        status=run_status,
+        pagination=pagination,
+    )
 
 
 @router.get("/selection-runs/{run_id}", response_model=SelectionRunRead)
@@ -51,9 +61,10 @@ def get_selection_run(
 def list_selections(
     run_id: int | None = Query(None),
     shift_id: int | None = Query(None),
+    business_date: date | None = Query(None),
     agent_id: int | None = Query(None),
     slot_type: str | None = Query(
-        None, description="complaint, long_duration, random or random_backfill"
+        None, description="complaint, long, random, random_backfill or all_calls"
     ),
     pagination: Pagination = Depends(get_pagination),
     service: SelectionService = Depends(get_selection_service),
@@ -61,6 +72,7 @@ def list_selections(
     return service.list_selections(
         run_id=run_id,
         shift_id=shift_id,
+        business_date=business_date,
         agent_id=agent_id,
         slot_type=slot_type,
         pagination=pagination,

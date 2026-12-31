@@ -1,13 +1,15 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Identity,
+    Index,
     Numeric,
     String,
     UniqueConstraint,
@@ -32,12 +34,16 @@ class SelectionRun(Base):
             "status IN ('running', 'completed', 'failed')",
             name="status_allowed",
         ),
-        UniqueConstraint(
+        # One active run per shift per business date; failed runs can be retried.
+        Index(
+            "uq_selection_runs_active_shift_date",
+            "business_date",
             "shift_id",
-            name="uq_selection_runs_one_completed_per_shift",
-        )
-        if False
-        else None,
+            unique=True,
+            postgresql_where=text("status IN ('running', 'completed')"),
+            sqlite_where=text("status IN ('running', 'completed')"),
+        ),
+        Index("ix_selection_runs_business_date", "business_date"),
     )
 
     id: Mapped[int] = mapped_column(
@@ -50,6 +56,7 @@ class SelectionRun(Base):
         ForeignKey("shifts.id", ondelete="RESTRICT"),
         nullable=False,
     )
+    business_date: Mapped[date] = mapped_column(Date, nullable=False)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
@@ -64,17 +71,6 @@ class SelectionRun(Base):
         back_populates="selection_run",
         cascade="all, delete-orphan",
     )
-
-
-# Partial unique index: only one 'completed' selection run per shift
-SelectionRun.__table__.append_constraint(
-    __import__("sqlalchemy").Index(
-        "uq_selection_runs_completed_shift",
-        SelectionRun.shift_id,
-        unique=True,
-        postgresql_where=text("status = 'completed'"),
-    )
-)
 
 
 class CallSelection(Base):
