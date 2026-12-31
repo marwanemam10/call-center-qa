@@ -79,14 +79,17 @@ def _to_run_read(run: AnalysisRun) -> AnalysisRunRead:
                 if compliance is not None
                 else None
             ),
+            
             ticket_validation=(
                 TicketValidationResultRead(
-                    is_ticket_consistent=ticket_validation.is_ticket_consistent,
+                    status=enum_str(ticket_validation.status),
+                    details=ticket_validation.details,
                     explanation=ticket_validation.explanation,
                 )
                 if ticket_validation is not None
                 else None
             ),
+
             sentiment=(
                 SentimentResultRead(
                     sentiment=enum_str(sentiment.sentiment),
