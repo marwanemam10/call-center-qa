@@ -16,7 +16,7 @@ from ai.SOP_Compliance_RAG_Agent.semantic_search.call_analysis import (
 )
 from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import build_checklist
 from ai.SOP_Compliance_RAG_Agent.semantic_search.index import KBIndex, build_index
-from tests.tests_rag.test_index import FakeEmbedder
+from test_index import FakeEmbedder
 
 CALL_1_PATH = Path("ai/demo/samples/call-1.json")
 CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
