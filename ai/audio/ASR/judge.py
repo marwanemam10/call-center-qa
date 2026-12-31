@@ -9,7 +9,7 @@ from typing import Any
 import httpx
 from dotenv import load_dotenv
 
-from ai.agents.models.audio_agents.asr_models import PROVIDERS
+from ai.agents.models.audio_agents.Providers import PROVIDERS
 from ai.audio.schemas import (
     AlignedSegment,
     AlignedTranscript,
@@ -30,6 +30,9 @@ load_dotenv(PROJECT_ROOT / "backend" / ".env", override=False)
 DEFAULT_REFERENCE_PATH = PROJECT_ROOT / "docs" / "Raqeeb Bank Critical STT Reference.txt"
 DEFAULT_JUDGE_MODEL = PROVIDERS["gemini_judge"]["default_model"]
 ALLOWED_ROLES: set[SpeakerRole] = {"agent", "customer", "unknown"}
+RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+DEFAULT_MAX_RETRIES = 2
+DEFAULT_BACKOFF_S = 1.5
 
 
 def load_stt_reference(reference_path: Path | None = None) -> str:
@@ -67,6 +70,8 @@ def verify_aligned_transcript_with_judge(
     reference_text: str | None = None,
     prompt: str | None = None,
     timeout: float = 120.0,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    backoff_s: float = DEFAULT_BACKOFF_S,
 ) -> JudgeResult:
     """Verify diarized segments against original audio, map speakers, and fix STT errors.
 
@@ -119,11 +124,33 @@ def verify_aligned_transcript_with_judge(
     }
 
     start = time.time()
-    response = httpx.post(url, params={"key": api_key}, json=payload, timeout=timeout)
+    response: httpx.Response | None = None
+    last_error: str | None = None
+
+    for attempt in range(max_retries + 1):
+        try:
+            response = httpx.post(url, params={"key": api_key}, json=payload, timeout=timeout)
+        except httpx.TransportError as exc:
+            last_error = f"{type(exc).__name__}: {exc}"
+            if attempt < max_retries:
+                time.sleep(backoff_s * (2**attempt))
+                continue
+            raise RuntimeError(f"ASR Judge transport error after retries: {last_error}") from exc
+
+        if response.status_code == 200:
+            break
+
+        if response.status_code in RETRYABLE_STATUS_CODES and attempt < max_retries:
+            last_error = f"HTTP {response.status_code}: {response.text}"
+            time.sleep(backoff_s * (2**attempt))
+            continue
+
+        raise RuntimeError(f"ASR Judge API Error ({response.status_code}): {response.text}")
+
     elapsed = time.time() - start
 
-    if response.status_code != 200:
-        raise RuntimeError(f"ASR Judge API Error ({response.status_code}): {response.text}")
+    if response is None or response.status_code != 200:
+        raise RuntimeError(f"ASR Judge failed after retries: {last_error}")
 
     data = response.json()
     candidates = data.get("candidates", [])

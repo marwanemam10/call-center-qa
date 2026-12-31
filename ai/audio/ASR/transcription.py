@@ -5,7 +5,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
-from ai.agents.models.audio_agents.asr_models import PROVIDERS
+from ai.agents.models.audio_agents.Providers import PROVIDERS
 from ai.audio.schemas import ASROutput, CohereTranscriptionResult, PreparedAudio, WordTimestamp
 
 from .preprocessing import prepare_audio_for_cohere, validate_audio_file

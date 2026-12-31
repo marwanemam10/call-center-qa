@@ -226,12 +226,14 @@ __marimo__/
 
 # Frontend
 node_modules/
+frontend/
 
 # Call recordings & local data
 data/
 audio_testing/
 result.json
 asr_out.json
+final.json
 *.wav
 *.mp3
 *.m4a
@@ -248,3 +250,4 @@ cli/
 !ai/rag/data/
 ai/rag/data/index/
 .cache/
+ai/SOP_Compliance_RAG_Agent/sop_compliance/logs/

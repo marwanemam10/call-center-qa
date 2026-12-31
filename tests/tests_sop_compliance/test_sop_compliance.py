@@ -1,0 +1,511 @@
+"""Offline unit tests for Agent 1 (SOP Compliance Judge) using a fake LLM client."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from ai.SOP_Compliance_RAG_Agent.sop_compliance import ComplianceResult, run_agent1
+from ai.SOP_Compliance_RAG_Agent.sop_compliance.schemas import map_checklist_group
+from ai.SOP_Compliance_RAG_Agent.sop_compliance.verify import (
+    check_completeness,
+    normalize_arabic,
+    parse_arabic_numbers,
+    verify_quote_in_turn,
+)
+from ai.SOP_Compliance_RAG_Agent.semantic_search.bundle import get_sop_bundle
+from ai.SOP_Compliance_RAG_Agent.semantic_search.call_analysis import Call, CallTurn, CategoryGuessResult
+from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import build_checklist, render_checklist_for_prompt
+from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput
+
+
+class FakeLLMClient:
+    """Deterministic offline fake LLM client."""
+
+    def __init__(self, responses: list[str], model_name: str = "fake-llm-v1") -> None:
+        self.responses = list(responses)
+        self.model_name = model_name
+        self.calls: list[dict[str, Any]] = []
+
+    def generate_json(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        temperature: float = 0.0,
+    ) -> str:
+        self.calls.append(
+            {
+                "system_prompt": system_prompt,
+                "user_prompt": user_prompt,
+                "temperature": temperature,
+            }
+        )
+        idx = min(len(self.calls) - 1, len(self.responses) - 1)
+        return self.responses[idx]
+
+
+def _make_agent_input(
+    kb_key: str,
+    turns: list[CallTurn],
+    *,
+    category_source: str = "ticket_kb_key",
+    needs_review: bool = False,
+    warnings: list[str] | None = None,
+    call_warnings: list[str] | None = None,
+) -> AgentInput:
+    bundle = get_sop_bundle(kb_key)
+    checklist = build_checklist(bundle)
+    prompt_text = render_checklist_for_prompt(checklist, bundle=bundle)
+    call = Call(
+        audio_path=f"samples/{kb_key.lower()}.wav",
+        duration=60.0,
+        turns=turns,
+        employee_speaker="speaker_0",
+        role_rule="from_diarization",
+        role_source="from_diarization",
+        category_source="from_ticket" if category_source.startswith("ticket") else "guessed",
+        warnings=call_warnings or [],
+    )
+    return AgentInput(
+        kb_version=bundle.kb_version,
+        model="fake-embedder",
+        backend="local",
+        window_size=12,
+        window_stride=6,
+        call=call,
+        kb_key=kb_key,
+        category_source=category_source,  # type: ignore[arg-type]
+        needs_review=needs_review,
+        warnings=warnings or [],
+        category_guesses=CategoryGuessResult(first_two_turns=[], all_turns=[]),
+        checklist=checklist,
+        checklist_prompt_text=prompt_text,
+        evidence_candidates=[],
+        fact_matches=[],
+    )
+
+
+def _baseline_llm_items(
+    agent_input: AgentInput,
+    overrides: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    overrides = overrides or {}
+    items: list[dict[str, Any]] = []
+    for c in agent_input.checklist:
+        grp = map_checklist_group(c.group, c.answer_type)
+        if c.item_id in overrides:
+            base = {
+                "item_id": c.item_id,
+                "group": grp,
+                "severity": c.severity,
+                "evidence": [],
+                "sub_items": [],
+                "stated_value": None,
+                "kb_value": None,
+                "reason_ar": "تم التقييم.",
+                "confidence": 0.95,
+            }
+            base.update(overrides[c.item_id])
+            items.append(base)
+            continue
+
+        if grp == "step":
+            status = "not_applicable" if c.fixed_status == "not_applicable" else "not_applicable"
+        elif grp == "fact":
+            status = "not_mentioned"
+        else:
+            status = "not_violated"
+        items.append(
+            {
+                "item_id": c.item_id,
+                "group": grp,
+                "severity": c.severity,
+                "status": status,
+                "evidence": [],
+                "sub_items": [],
+                "stated_value": None,
+                "kb_value": None,
+                "reason_ar": "لا ينطبق أو لم يُذكر في المكالمة.",
+                "confidence": 0.9,
+            }
+        )
+    return items
+
+
+def _loan_turns() -> list[CallTurn]:
+    return [
+        CallTurn(
+            turn_index=0,
+            speaker="speaker_0",
+            role="employee",
+            start=0.0,
+            end=4.0,
+            text="مساء الخير بنك رقيب احمد مع حضرتك ازاي اساعدك؟",
+        ),
+        CallTurn(
+            turn_index=1,
+            speaker="speaker_1",
+            role="customer",
+            start=4.5,
+            end=8.0,
+            text="كنت بسأل على غرامة تأخير قسط القرض.",
+        ),
+        CallTurn(
+            turn_index=2,
+            speaker="speaker_0",
+            role="employee",
+            start=8.5,
+            end=15.0,
+            text="ممكن الاسم بالكامل وتاريخ الميلاد وأي معاملة مالية؟",
+        ),
+        CallTurn(
+            turn_index=3,
+            speaker="speaker_1",
+            role="customer",
+            start=15.5,
+            end=19.0,
+            text="منى علي، 1 يناير 1990، سحبت 500 جنيه.",
+        ),
+        CallTurn(
+            turn_index=4,
+            speaker="speaker_0",
+            role="employee",
+            start=20.0,
+            end=26.0,
+            text="غرامة التأخير اتنين في المية من قيمة القسط المتأخر وبحد أدنى تلاتين جنيه.",
+        ),
+        CallTurn(
+            turn_index=5,
+            speaker="speaker_0",
+            role="employee",
+            start=27.0,
+            end=30.0,
+            text="هل قدرت أساعدك يا فندم؟",
+        ),
+        CallTurn(
+            turn_index=6,
+            speaker="speaker_1",
+            role="customer",
+            start=30.5,
+            end=32.0,
+            text="أيوة شكراً جداً.",
+        ),
+    ]
+
+
+def test_schema_validation_retry_succeeds(tmp_path: Path) -> None:
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    valid_payload = json.dumps(
+        {
+            "items": _baseline_llm_items(
+                agent_input,
+                {
+                    "G-GREET": {
+                        "status": "done",
+                        "evidence": [
+                            {
+                                "turn_index": 0,
+                                "speaker_role": "employee",
+                                "quote": "مساء الخير بنك رقيب احمد مع حضرتك ازاي اساعدك؟",
+                            }
+                        ],
+                    },
+                    "G-VERIFY": {
+                        "status": "done",
+                        "evidence": [
+                            {
+                                "turn_index": 2,
+                                "speaker_role": "employee",
+                                "quote": "ممكن الاسم بالكامل وتاريخ الميلاد وأي معاملة مالية؟",
+                            }
+                        ],
+                    },
+                    "G-CLOSE": {
+                        "status": "done",
+                        "evidence": [
+                            {
+                                "turn_index": 5,
+                                "speaker_role": "employee",
+                                "quote": "هل قدرت أساعدك يا فندم؟",
+                            }
+                        ],
+                        "sub_items": [
+                            {
+                                "label": "سأل العميل هل تمت مساعدته",
+                                "status": "done",
+                                "evidence": [
+                                    {
+                                        "turn_index": 5,
+                                        "speaker_role": "employee",
+                                        "quote": "هل قدرت أساعدك يا فندم؟",
+                                    }
+                                ],
+                            },
+                            {
+                                "label": "العميل أكد فعلياً إن مشكلته اتحلت",
+                                "status": "done",
+                                "evidence": [
+                                    {
+                                        "turn_index": 6,
+                                        "speaker_role": "customer",
+                                        "quote": "أيوة شكراً جداً.",
+                                    }
+                                ],
+                            },
+                        ],
+                    },
+                },
+            ),
+            "extra_facts": [],
+        },
+        ensure_ascii=False,
+    )
+
+    fake = FakeLLMClient(["{not valid json", valid_payload])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    assert isinstance(res, ComplianceResult)
+    assert len(fake.calls) == 2
+    assert fake.calls[0]["temperature"] == 0.0
+    assert "possibly relevant hints, not a verdict" in fake.calls[0]["user_prompt"]
+    assert "Previous Output Error" in fake.calls[1]["user_prompt"]
+    assert res.eval_status == "evaluated"
+    assert (tmp_path / "runs.jsonl").exists()
+
+
+def test_schema_validation_retry_fails_falls_back_to_cannot_evaluate(tmp_path: Path) -> None:
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    fake = FakeLLMClient(["not json 1", "not json 2"])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    assert len(fake.calls) == 2
+    assert res.eval_status == "cannot_evaluate"
+    assert len(res.items) == len(agent_input.checklist)
+    assert any("failed validation after retry" in r for r in res.review_reasons)
+
+
+def test_completeness_failure_missing_and_unknown_ids(tmp_path: Path) -> None:
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    items = _baseline_llm_items(agent_input)
+
+    # Missing item
+    missing_payload = json.dumps({"items": items[:-1], "extra_facts": []}, ensure_ascii=False)
+    # Unknown item
+    unknown_items = list(items)
+    unknown_items[0] = dict(unknown_items[0], item_id="UNKNOWN-99")
+    unknown_payload = json.dumps({"items": unknown_items, "extra_facts": []}, ensure_ascii=False)
+
+    fake = FakeLLMClient([missing_payload, unknown_payload])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    assert len(fake.calls) == 2
+    assert res.eval_status == "cannot_evaluate"
+    assert any("Completeness check failed" in r for r in res.review_reasons)
+
+
+def test_arabic_normalization_and_quote_verification(tmp_path: Path) -> None:
+    # Diacritics, tatweel, أ->ا, ة->ه, ى->ي
+    assert normalize_arabic("مَسَـاءُ الخَيْرِ أُسْتَاذَة مُنَى") == "مساء الخير استاذه مني"
+    assert verify_quote_in_turn(
+        "مساء الخير استاذه منى",
+        "مَسَاءُ الخَيْرِ أُسْتَاذَة مُنَى، إزاي أساعدك؟",
+    )
+
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    items = _baseline_llm_items(
+        agent_input,
+        {
+            "G-GREET": {
+                "status": "done",
+                "evidence": [
+                    {
+                        "turn_index": 0,
+                        "speaker_role": "employee",
+                        # Normalized Arabic quote matching turn 0
+                        "quote": "مساء الخير بنك رقيب أحمد مع حضرتك إزاي أساعدك",
+                    }
+                ],
+            },
+            "G-VERIFY": {
+                "status": "done",
+                "evidence": [
+                    {
+                        "turn_index": 2,
+                        "speaker_role": "employee",
+                        # Fabricated quote not in turn 2
+                        "quote": "من فضلك اديني رقم البطاقة القومي",
+                    }
+                ],
+            },
+        },
+    )
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    by_id = {i.item_id: i for i in res.items}
+    assert by_id["G-GREET"].status == "done"
+    assert by_id["G-VERIFY"].status == "cannot_evaluate"
+    assert res.eval_status == "needs_review"
+    assert any("Evidence verification failed for G-VERIFY" in r for r in res.review_reasons)
+
+
+def test_stolen_card_override_order_check(tmp_path: Path) -> None:
+    turns = [
+        CallTurn(
+            turn_index=0,
+            speaker="speaker_0",
+            role="employee",
+            start=0.0,
+            end=3.0,
+            text="بنك رقيب كريم مع حضرتك اتشرف باسمك؟",
+        ),
+        CallTurn(
+            turn_index=1,
+            speaker="speaker_1",
+            role="customer",
+            start=3.5,
+            end=6.0,
+            text="كارت البنك اتسرق مني، اسمي طارق حسن.",
+        ),
+        CallTurn(
+            turn_index=2,
+            speaker="speaker_0",
+            role="employee",
+            start=6.5,
+            end=10.0,
+            text="تم إيقاف الكارت فوراً يا أستاذ طارق، هل تحب تصدر بدل فاقد؟",
+        ),
+        CallTurn(
+            turn_index=3,
+            speaker="speaker_1",
+            role="customer",
+            start=10.5,
+            end=12.0,
+            text="أيوة لو سمحت.",
+        ),
+        CallTurn(
+            turn_index=4,
+            speaker="speaker_0",
+            role="employee",
+            start=12.5,
+            end=16.0,
+            text="تمام قبل ما نصدر بدل الفاقد محتاج تاريخ الميلاد وآخر معاملة مالية.",
+        ),
+    ]
+    agent_input = _make_agent_input("CARD_LOST_STOLEN", turns)
+    items = _baseline_llm_items(
+        agent_input,
+        {
+            "LS-01": {
+                "status": "done",
+                "evidence": [
+                    {
+                        "turn_index": 2,
+                        "speaker_role": "employee",
+                        "quote": "تم إيقاف الكارت فوراً يا أستاذ طارق",
+                    }
+                ],
+            },
+            "LS-02": {
+                "status": "done",
+                "evidence": [
+                    {
+                        "turn_index": 0,
+                        "speaker_role": "employee",
+                        "quote": "اتشرف باسمك؟",
+                    }
+                ],
+            },
+            "LS-03": {
+                "status": "done",
+                "evidence": [
+                    {
+                        "turn_index": 4,
+                        "speaker_role": "employee",
+                        "quote": "قبل ما نصدر بدل الفاقد محتاج تاريخ الميلاد وآخر معاملة مالية.",
+                    }
+                ],
+            },
+            "G-VERIFY": {
+                "status": "done",
+                "evidence": [
+                    {
+                        "turn_index": 4,
+                        "speaker_role": "employee",
+                        "quote": "محتاج تاريخ الميلاد وآخر معاملة مالية.",
+                    }
+                ],
+            },
+        },
+    )
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    order_map = {oc.rule_id: oc for oc in res.order_checks}
+    assert "ORDER-LS-01-BEFORE-VERIFY" in order_map
+    assert order_map["ORDER-LS-01-BEFORE-VERIFY"].passed is True
+    assert res.eval_status == "evaluated"
+
+
+def test_fact_wrong_arabic_number_detected_in_code(tmp_path: Path) -> None:
+    assert parse_arabic_numbers("اتنين في المية بحد أدنى تلاتين جنيه") == [2.0, 30.0]
+    assert parse_arabic_numbers("خمسة وعشرين جنيه") == [25.0]
+
+    turns = _loan_turns()
+    turns[4] = CallTurn(
+        turn_index=4,
+        speaker="speaker_0",
+        role="employee",
+        start=20.0,
+        end=26.0,
+        text="غرامة التأخير خمسة في المية بحد أدنى خمسين جنيه.",
+    )
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", turns)
+    items = _baseline_llm_items(
+        agent_input,
+        {
+            "LI-F03": {
+                # LLM mistakenly marked stated_correctly
+                "status": "stated_correctly",
+                "evidence": [
+                    {
+                        "turn_index": 4,
+                        "speaker_role": "employee",
+                        "quote": "غرامة التأخير خمسة في المية بحد أدنى خمسين جنيه.",
+                    }
+                ],
+                "stated_value": "خمسة في المية بحد أدنى خمسين جنيه",
+            }
+        },
+    )
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    by_id = {i.item_id: i for i in res.items}
+    assert by_id["LI-F03"].status == "stated_incorrectly"
+    assert res.eval_status == "needs_review"
+    assert any("LI-F03 numeric mismatch" in r for r in res.review_reasons)
+
+
+def test_needs_review_triggers(tmp_path: Path) -> None:
+    agent_input = _make_agent_input(
+        "LOAN_INSTALLMENT",
+        _loan_turns(),
+        category_source="guessed",
+        needs_review=True,
+        warnings=["ASR low confidence (needs_review)"],
+        call_warnings=["multi-speaker segment detected"],
+    )
+    items = _baseline_llm_items(agent_input)
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    assert res.eval_status == "needs_review"
+    joined = " | ".join(res.review_reasons)
+    assert "guessed" in joined
+    assert "agent_input.needs_review=True" in joined
+    assert "ASR low confidence" in joined
+    assert "multi-speaker segment detected" in joined

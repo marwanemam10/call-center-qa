@@ -125,6 +125,7 @@ class JudgedTranscript(BaseModel):
     agent_id: str | int
     duration: float | None = None
     language: str | None = None
+    raw_text: str = ""
     speaker_map: dict[str, SpeakerRole] = Field(default_factory=dict)
     segments: list[JudgedSegment] = Field(default_factory=list)
     corrections: list[CorrectionItem] = Field(default_factory=list)
