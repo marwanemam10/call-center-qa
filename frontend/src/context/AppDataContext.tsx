@@ -1,11 +1,9 @@
 import React, { createContext, useContext, useState } from 'react';
-import type { Call, LowScoreReviewStatus, NotificationItem } from '../types';
+import type { Call, NotificationItem } from '../types';
 import { mockCalls } from '../data/mockCalls';
 
 interface AppDataContextValue {
   calls: Call[];
-  updateCallReviewStatus: (callId: string, status: LowScoreReviewStatus) => void;
-  updateCallReviewComment: (callId: string, comment: string) => void;
   notifications: NotificationItem[];
   markAllNotificationsRead: () => void;
   markNotificationRead: (id: string) => void;
@@ -14,15 +12,6 @@ interface AppDataContextValue {
 const AppDataContext = createContext<AppDataContextValue | undefined>(undefined);
 
 const initialNotifications: NotificationItem[] = [
-  {
-    id: 'notif-1',
-    title: 'Low Score Call Flagged (34%)',
-    description: 'CALL-9048 by Thomas Lindqvist scored below 50% and requires QC review.',
-    timeAgo: '12 mins ago',
-    read: false,
-    type: 'alert',
-    link: '/low-score-calls',
-  },
   {
     id: 'notif-2',
     title: 'Pipeline Error: ASR Confidence Low',
@@ -44,20 +33,7 @@ const initialNotifications: NotificationItem[] = [
 ];
 
 export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [calls, setCalls] = useState<Call[]>(mockCalls);
   const [notifications, setNotifications] = useState<NotificationItem[]>(initialNotifications);
-
-  const updateCallReviewStatus = (callId: string, reviewStatus: LowScoreReviewStatus) => {
-    setCalls((prev) =>
-      prev.map((call) => (call.id === callId ? { ...call, reviewStatus } : call))
-    );
-  };
-
-  const updateCallReviewComment = (callId: string, reviewComment: string) => {
-    setCalls((prev) =>
-      prev.map((call) => (call.id === callId ? { ...call, reviewComment } : call))
-    );
-  };
 
   const markAllNotificationsRead = () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
@@ -70,9 +46,7 @@ export const AppDataProvider: React.FC<{ children: React.ReactNode }> = ({ child
   return (
     <AppDataContext.Provider
       value={{
-        calls,
-        updateCallReviewStatus,
-        updateCallReviewComment,
+        calls: mockCalls,
         notifications,
         markAllNotificationsRead,
         markNotificationRead,

@@ -1,16 +1,15 @@
-import type { WaveBar } from './demoAudio';
-
 const WAVE_BARS = 300;
 // Plenty for speech, and keeps long calls light in memory.
 const SAMPLE_RATE = 24000;
 
 export interface PreparedRecording {
   playable: Blob;
-  bars: WaveBar[];
+  /** Loudness of each slice, 0-1 relative to the loudest. */
+  levels: number[];
   durationSeconds: number;
 }
 
-function measureLoudness(channels: Float32Array[]): WaveBar[] {
+function measureLoudness(channels: Float32Array[]): number[] {
   const perBar = Math.max(1, Math.floor(channels[0].length / WAVE_BARS));
   const levels = Array.from({ length: WAVE_BARS }, (_, bar) => {
     let energy = 0;
@@ -22,7 +21,7 @@ function measureLoudness(channels: Float32Array[]): WaveBar[] {
     return Math.sqrt(energy / perBar);
   });
   const loudest = levels.reduce((max, level) => Math.max(max, level), 0) || 1;
-  return levels.map((level) => ({ level: level / loudest }));
+  return levels.map((level) => level / loudest);
 }
 
 /** 16-bit PCM WAV. */
@@ -69,7 +68,7 @@ export async function prepareRecording(recording: Blob): Promise<PreparedRecordi
     );
     return {
       playable: recording.type === 'audio/aac' ? encodeWav(channels) : recording,
-      bars: measureLoudness(channels),
+      levels: measureLoudness(channels),
       durationSeconds: audio.duration,
     };
   } catch {

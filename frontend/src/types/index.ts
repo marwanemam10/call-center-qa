@@ -69,14 +69,15 @@ export interface Call {
 
 export type RecordedCallStatus = AnalysisStatus | 'Not Sampled';
 
-/** What the calls table and the listening room show; the mock `Call` satisfies it too. */
+/** A real call from the API. The remaining mock pages use `Call`. */
 export interface RecordedCall {
   id: string;
-  /** Database id of a real call; absent on mock calls, which play a generated tone. */
-  recordingId?: number;
+  /** Database id, used to load the recording. */
+  recordingId: number;
   employeeId: string;
   employeeName: string;
   category: string;
+  ticketId: number;
   date: string; // ISO string
   durationSeconds: number;
   status: RecordedCallStatus;

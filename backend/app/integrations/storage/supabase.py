@@ -4,8 +4,10 @@ Database `storage_uri` format: "supabase://<bucket>/<object_key>"
 (e.g. "supabase://calls-audio/call-1.aac"). "s3://<bucket>/<object_key>" is also accepted.
 """
 
+import ssl
 from urllib.parse import quote, urlsplit
 
+import certifi
 import httpx
 
 from app.core.errors import NotFoundError, ServiceUnavailableError
@@ -13,6 +15,17 @@ from app.integrations.storage.base import AudioStorage
 
 SCHEMES = ("supabase://", "s3://")
 BUCKET_SCHEME = "supabase://"
+
+
+def _ssl_context() -> ssl.SSLContext:
+    """Trust the operating system's certificates as well as certifi's.
+
+    httpx uses certifi alone, which fails on machines where an antivirus or a corporate
+    proxy re-signs HTTPS traffic with a root installed only in the system store.
+    """
+    context = ssl.create_default_context()
+    context.load_verify_locations(cafile=certifi.where())
+    return context
 
 
 class SupabaseAudioStorage(AudioStorage):
@@ -32,7 +45,7 @@ class SupabaseAudioStorage(AudioStorage):
                 break
         self.base_url = base.rstrip("/")
         self.bucket = bucket.strip("/")
-        self._client = client or httpx.Client(timeout=timeout)
+        self._client = client or httpx.Client(timeout=timeout, verify=_ssl_context())
         self._headers = {"apikey": service_role_key}
         # Legacy service_role keys are JWTs and use Bearer too; new sb_secret_* keys
         # are not JWTs and must only be sent via the `apikey` header.

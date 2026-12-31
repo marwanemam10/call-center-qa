@@ -1,35 +1,55 @@
-import React, { useEffect, useState } from 'react';
-import { Logo } from './Logo';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { markSplashActive, markSplashDone } from '../../utils/splashSignal';
 
-const SPLASH_SESSION_KEY = 'raqeeb_splash_shown';
+/** Total time on screen before fading out. Change this to make the splash longer or shorter. */
+const ANIMATION_MS = 10_000;
+/** Tail of that time spent pulling back to the whole logo and holding on it. */
+const REVEAL_MS = 2500;
+const FADE_MS = 480;
+
+/** Wave surface at y=0 with a deep body below; one wavelength is 140 units. */
+const WAVE_PATH = `M640 0q35 -18 70 0${'t70 0'.repeat(9)}V400H640Z`;
+
+/** The headset from raqeeb-logo-light.svg, in the logo's own coordinates. */
+const Headset: React.FC<{ color: string }> = ({ color }) => (
+  <g transform="translate(778 560)" fill="none" stroke={color} strokeLinecap="round">
+    <path d="M32 95V82C32 42 64 12 104 12S176 42 176 82V95" strokeWidth="18" />
+    <path d="M177 132C177 156 156 168 128 168" strokeWidth="12" />
+    <g fill={color} stroke="none">
+      <rect x="14" y="78" width="34" height="58" rx="16" />
+      <rect x="160" y="78" width="34" height="58" rx="16" />
+      <rect x="100" y="156" width="36" height="22" rx="11" />
+    </g>
+  </g>
+);
 
 interface SplashScreenProps {
   onComplete?: () => void;
 }
 
+/**
+ * Shown on every full page load: liquid fills the logo's headset up close,
+ * then the view pulls back to the whole logo.
+ */
 export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
   const [shouldRender, setShouldRender] = useState<boolean>(() => {
-    const show = sessionStorage.getItem(SPLASH_SESSION_KEY) !== 'true';
-    if (show) markSplashActive();
-    return show;
+    markSplashActive();
+    return true;
   });
   const [isFadingOut, setIsFadingOut] = useState(false);
 
   useEffect(() => {
     if (!shouldRender) return;
 
-    sessionStorage.setItem(SPLASH_SESSION_KEY, 'true');
-
     const fadeTimer = setTimeout(() => {
       setIsFadingOut(true);
       markSplashDone();
-    }, 2000);
+    }, ANIMATION_MS);
 
     const removeTimer = setTimeout(() => {
       setShouldRender(false);
       onComplete?.();
-    }, 2480);
+    }, ANIMATION_MS + FADE_MS);
 
     return () => {
       clearTimeout(fadeTimer);
@@ -37,38 +57,67 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
     };
   }, [shouldRender, onComplete]);
 
+  // No page scrollbar during the splash. It returns as the fade starts, so the
+  // small layout shift stays hidden behind the splash.
+  const lockScroll = shouldRender && !isFadingOut;
+  useLayoutEffect(() => {
+    if (!lockScroll) return;
+    const root = document.documentElement;
+    const previous = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => {
+      root.style.overflow = previous;
+    };
+  }, [lockScroll]);
+
   if (!shouldRender) return null;
 
   return (
     <div
-      aria-label="Loading RAQEEB Platform"
-      className={`fixed inset-0 z-[100] flex h-screen w-screen flex-col items-center justify-center overflow-hidden transition-opacity duration-500 ease-out ${
+      className={`fixed inset-0 z-[100] flex h-screen w-screen items-center justify-center overflow-hidden transition-opacity duration-500 ease-out ${
         isFadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
-      style={{ background: '#340A0E' }}
+      style={{ background: '#340A0E', '--splash-fill': `${ANIMATION_MS - REVEAL_MS}ms` } as React.CSSProperties}
     >
-      <div className="splash-enter relative flex flex-col items-center px-6 text-center">
-        <div className="relative flex w-80 items-center justify-center sm:w-[420px]">
-          <Logo variant="light" alt="RAQEEB (رقيب) Logo" className="h-auto w-full" />
-        </div>
+      {/* Same coordinates as raqeeb-logo-light.svg, so the headset lines up with it. */}
+      <svg
+        viewBox="415 555 615 300"
+        role="img"
+        aria-label="Loading RAQEEB (رقيب)"
+        className="h-auto w-80 overflow-visible sm:w-[420px]"
+      >
+        {/* The waves are masks over a static headset, so nothing is ever painted outside it. */}
+        <mask id="splash-wave-back" maskUnits="userSpaceOnUse" x="780" y="555" width="210" height="200">
+          <g className="splash-rise splash-rise-back">
+            <path className="splash-drift splash-drift-back" d={WAVE_PATH} fill="#fff" />
+          </g>
+        </mask>
+        <mask id="splash-wave" maskUnits="userSpaceOnUse" x="780" y="555" width="210" height="200">
+          <g className="splash-rise">
+            <path className="splash-drift" d={WAVE_PATH} fill="#fff" />
+          </g>
+        </mask>
 
-        <h1 className="mt-6 text-2xl font-bold tracking-tight text-[#f2f2f2] sm:text-3xl">
-          RAQEEB <span className="font-semibold text-[#b9b98f]">(رقيب)</span>
-        </h1>
-        <p className="mt-1.5 text-xs font-medium tracking-wide text-[#f2f2f2]/75 sm:text-sm">
-          Call quality monitoring for banks
-        </p>
-
-        {/* Minimal sleek progress bar */}
-        <div className="mt-8 w-52 overflow-hidden rounded-full bg-white/12 p-0.5 sm:w-64">
-          <div
-            className="splash-progress h-1.5 rounded-full"
-            style={{
-              background: '#f2f2f2',
-            }}
+        <g className="splash-zoom">
+          <g opacity="0.16">
+            <Headset color="#fff" />
+          </g>
+          <g mask="url(#splash-wave-back)">
+            <Headset color="#81815d" />
+          </g>
+          <g mask="url(#splash-wave)">
+            <Headset color="#fff" />
+          </g>
+          <image
+            className="splash-reveal"
+            href="/raqeeb-logo-light.svg"
+            x="415"
+            y="555"
+            width="615"
+            height="300"
           />
-        </div>
-      </div>
+        </g>
+      </svg>
     </div>
   );
 };
