@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
+from app.core.config import settings
 from app.core.errors import NotFoundError, ServiceUnavailableError
 from app.core.time import utc_now
 from app.integrations.storage.base import AudioStorage
@@ -32,7 +33,7 @@ def test_supabase_storage_exists_and_signed_url():
                 return httpx.Response(200, json=[{"name": "call 1.wav"}])
             return httpx.Response(200, json=[])
         if "/object/sign/" in request.url.path:
-            assert '"expiresIn":900' in body.replace(" ", "")
+            assert '"expiresIn":300' in body.replace(" ", "")
             return httpx.Response(
                 200,
                 json={
@@ -56,7 +57,7 @@ def test_supabase_storage_exists_and_signed_url():
     assert storage.exists("local://call 1.wav") is False
     assert storage.exists("supabase://other-bucket/call 1.wav") is False
 
-    url = storage.get_playback_url(URI, 900)
+    url = storage.get_playback_url(URI, 300)
     assert url == f"{BASE}/storage/v1/object/sign/{BUCKET}/call%201.wav?token=tok123"
     assert seen[0][3] == "secret-service-key"
 
@@ -137,7 +138,7 @@ def test_supabase_storage_auth_and_not_found_errors():
     )
     assert storage_404.exists(URI) is False
     with pytest.raises(NotFoundError) as nf_info:
-        storage_404.get_playback_url(URI, 900)
+        storage_404.get_playback_url(URI, 300)
     assert nf_info.value.code == "AUDIO_NOT_FOUND"
 
 
@@ -149,6 +150,7 @@ class _FakeStorage(AudioStorage):
         return self.present
 
     def get_playback_url(self, storage_uri: str, expires_in: int) -> str:
+        self.expires_in = expires_in
         return f"{BASE}/storage/v1/object/sign/{BUCKET}/x.wav?token=abc"
 
 
@@ -174,7 +176,8 @@ def test_audio_endpoint_shape_and_registration_in_openapi():
     assert res.url.endswith("token=abc")
     assert res.audio_format == "wav"
     assert res.duration_seconds == 120
-    assert before + timedelta(seconds=900) <= res.expires_at <= after + timedelta(seconds=900)
+    assert service.storage.expires_in == settings.SUPABASE_SIGNED_URL_EXPIRES == 300
+    assert before + timedelta(seconds=300) <= res.expires_at <= after + timedelta(seconds=300)
 
     service_missing = CallService.__new__(CallService)
     service_missing.storage = _FakeStorage(present=False)

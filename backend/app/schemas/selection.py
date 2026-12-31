@@ -1,39 +1,46 @@
 from datetime import date, datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.call import AgentSummary
 
-
-class SelectionRunCreate(BaseModel):
-    """Manually trigger selection for a closed shift (dev/demo; Beat runs it automatically)."""
-
-    shift_id: int
-    business_date: date | None = Field(
-        None,
-        description="Business date of the shift to select. Defaults to the latest closed instance.",
-    )
-    seed: int | None = Field(
-        None, ge=0, description="Random seed. Leave empty to generate one (it is stored)."
-    )
+SelectionRunStatusLiteral = Literal["running", "completed", "failed"]
 
 
 class SelectionRunRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     shift_id: int
     business_date: date
     random_seed: int
-    status: str
+    status: SelectionRunStatusLiteral
     started_at: datetime
     finished_at: datetime | None
     selections_count: int
 
 
+class CallSelectionCallRead(BaseModel):
+    """Compact call details embedded in a selection (no @computed_field)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    call_code: str = Field(examples=["CALL-9064"])
+    started_at: datetime
+    duration_seconds: int
+
+
 class SelectionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     selection_run_id: int
     call_id: int
+    call: CallSelectionCallRead
     agent: AgentSummary
     shift_id: int
     slot_type: str
     duration_ratio: float | None
+    selected_at: datetime

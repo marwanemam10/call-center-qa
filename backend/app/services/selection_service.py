@@ -18,9 +18,14 @@ from app.core.time import (
 from app.models.analysis_run import AnalysisRun
 from app.models.selection import CallSelection, SelectionRun
 from app.repositories.selection_repository import SelectionRepository
+from app.repositories.setting_repository import SettingRepository
 from app.schemas.call import AgentSummary
 from app.schemas.common import Page
-from app.schemas.selection import SelectionRead, SelectionRunRead
+from app.schemas.selection import (
+    CallSelectionCallRead,
+    SelectionRead,
+    SelectionRunRead,
+)
 from app.services.selection_rules import CallCandidate, agent_rng, select_slots
 from app.services.ticket_service import enum_str
 
@@ -46,6 +51,7 @@ class SelectionService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.repo = SelectionRepository(db)
+        self.settings_repo = SettingRepository(db)
 
     # ---- run selection for one shift -----------------------------------------
     def run_for_shift(
@@ -59,22 +65,25 @@ class SelectionService:
             raise NotFoundError(f"Shift {shift_id} does not exist.", code="SHIFT_NOT_FOUND")
 
         now = utc_now()
+        tz_name = self.settings_repo.get_business_timezone()
         if business_date is None:
-            business_date = latest_closed_shift_date(shift.start_at, shift.end_at, now)
+            business_date = latest_closed_shift_date(
+                shift.start_at, shift.end_at, now, tz_name
+            )
             if business_date is None:
                 raise ValidationError(
                     "No closed instance of this shift is available yet.",
                     code="SHIFT_NOT_CLOSED",
                 )
         else:
-            if business_date > get_business_date(now):
+            if business_date > get_business_date(now, tz_name):
                 raise ValidationError(
                     "Selection cannot run for a future business date.",
                     code="INVALID_BUSINESS_DATE",
                 )
             if shift_window_end(
-                business_date, shift.start_at, shift.end_at
-            ) > to_business_tz(now):
+                business_date, shift.start_at, shift.end_at, tz_name
+            ) > to_business_tz(now, tz_name):
                 raise ValidationError(
                     "Selection can only run after the shift's daily time window has closed.",
                     code="SHIFT_NOT_CLOSED",
@@ -168,12 +177,20 @@ class SelectionService:
         *,
         shift_id: int | None,
         business_date: date | None,
+        date_from: date | None,
+        date_to: date | None,
         status: str | None,
         pagination: Pagination,
     ) -> Page[SelectionRunRead]:
+        if date_from and date_to and date_from > date_to:
+            raise ValidationError(
+                "date_from must be on or before date_to.", code="INVALID_DATE_RANGE"
+            )
         rows, total = self.repo.list_runs(
             shift_id=shift_id,
             business_date=business_date,
+            date_from=date_from,
+            date_to=date_to,
             status=status,
             offset=pagination.offset,
             limit=pagination.limit,
@@ -188,17 +205,25 @@ class SelectionService:
     def list_selections(
         self,
         *,
-        run_id: int | None,
+        selection_run_id: int | None,
         shift_id: int | None,
         business_date: date | None,
+        date_from: date | None,
+        date_to: date | None,
         agent_id: int | None,
         slot_type: str | None,
         pagination: Pagination,
     ) -> Page[SelectionRead]:
+        if date_from and date_to and date_from > date_to:
+            raise ValidationError(
+                "date_from must be on or before date_to.", code="INVALID_DATE_RANGE"
+            )
         rows, total = self.repo.list_selections(
-            run_id=run_id,
+            selection_run_id=selection_run_id,
             shift_id=shift_id,
             business_date=business_date,
+            date_from=date_from,
+            date_to=date_to,
             agent_id=agent_id,
             slot_type=slot_type,
             offset=pagination.offset,
@@ -209,11 +234,21 @@ class SelectionService:
                 id=sel.id,
                 selection_run_id=sel.selection_run_id,
                 call_id=sel.call_id,
-                agent=AgentSummary(id=agent_pk, full_name=full_name),
+                call=CallSelectionCallRead(
+                    id=sel.call.id,
+                    call_code=f"CALL-{sel.call.id}",
+                    started_at=sel.call.started_at,
+                    duration_seconds=sel.call.duration_seconds,
+                ),
+                agent=AgentSummary(
+                    id=sel.agent.id if sel.agent is not None else sel.agent_id,
+                    full_name=sel.agent.full_name if sel.agent is not None else "",
+                ),
                 shift_id=sel.shift_id,
                 slot_type=enum_str(sel.slot_type),
                 duration_ratio=sel.duration_ratio,
+                selected_at=sel.selected_at,
             )
-            for sel, agent_pk, full_name in rows
+            for sel in rows
         ]
         return Page.create(items, total, pagination.page, pagination.page_size)

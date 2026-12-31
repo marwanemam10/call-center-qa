@@ -49,6 +49,6 @@ async def root() -> dict[str, str]:
     }
 
 
-# Single health endpoint: GET /health (from routes/health.py), outside /api/v1.
+# Root-level health endpoints: GET /health (liveness) and GET /health/ready (readiness).
 app.include_router(health.router)
 app.include_router(api_router, prefix="/api/v1")

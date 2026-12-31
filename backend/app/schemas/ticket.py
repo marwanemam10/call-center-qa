@@ -1,6 +1,9 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
+
+ResolutionStatusLiteral = Literal["open", "resolved", "escalated"]
 
 
 class TicketCreate(BaseModel):
@@ -9,7 +12,7 @@ class TicketCreate(BaseModel):
     subcategory_id: int
     is_complaint: bool = False
     description: str = ""
-    resolution_status: str = Field(
+    resolution_status: ResolutionStatusLiteral = Field(
         default="open", description="open, resolved or escalated"
     )
 
@@ -22,6 +25,6 @@ class TicketRead(BaseModel):
     subcategory: str
     is_complaint: bool
     description: str | None
-    resolution_status: str
+    resolution_status: ResolutionStatusLiteral
     created_at: datetime
     updated_at: datetime

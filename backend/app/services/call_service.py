@@ -9,6 +9,7 @@ from app.core.time import get_business_date, utc_now
 from app.integrations.storage.base import AudioStorage
 from app.models.call import Call
 from app.repositories.call_repository import CallRepository
+from app.repositories.setting_repository import SettingRepository
 from app.repositories.ticket_repository import TicketRepository
 from app.repositories.transcript_repository import TranscriptRepository
 from app.models.analysis_run import AnalysisRun
@@ -91,6 +92,7 @@ class CallService:
         self.calls = CallRepository(db)
         self.tickets = TicketRepository(db)
         self.transcripts = TranscriptRepository(db)
+        self.settings_repo = SettingRepository(db)
 
     # ---- helpers ---------------------------------------------------------
     def _get_call_or_404(self, call_id: int) -> Call:
@@ -183,7 +185,8 @@ class CallService:
                 f"Recording for call {call_id} was not found in storage.",
                 code="AUDIO_NOT_FOUND",
             )
-        expires = settings.AUDIO_URL_EXPIRES_SECONDS
+        # Single source of truth for the signed URL TTL and its expiry timestamp.
+        expires = settings.SUPABASE_SIGNED_URL_EXPIRES
         return AudioUrlResponse(
             url=self.storage.get_playback_url(call.storage_uri, expires),
             expires_at=utc_now() + timedelta(seconds=expires),
@@ -208,7 +211,7 @@ class CallService:
                 f"User {payload.agent_id} does not exist.", code="AGENT_NOT_FOUND"
             )
         if enum_str(agent.role) != "agent":
-            raise ValidationError("The user is not an agent.", code="USER_NOT_AGENT")
+            raise ValidationError("The user is not an agent.", code="USER_NOT_AN_AGENT")
         if not agent.is_active:
             raise ValidationError("The agent is inactive.", code="AGENT_INACTIVE")
 
@@ -220,17 +223,20 @@ class CallService:
         if self.calls.storage_uri_exists(payload.storage_uri):
             raise ConflictError(
                 "A call with this recording is already registered.",
-                code="CALL_ALREADY_REGISTERED",
+                code="DUPLICATE_STORAGE_URI",
             )
         if not self.storage.exists(payload.storage_uri):
             raise ValidationError(
                 "The recording was not found in storage.", code="AUDIO_NOT_FOUND"
             )
 
-        shift = self.calls.find_shift_containing(payload.started_at)
+        # Resolve the runtime timezone from `app_settings` on every registration so a
+        # PUT /settings/business_timezone takes effect immediately.
+        tz_name = self.settings_repo.get_business_timezone()
+        shift = self.calls.find_shift_containing(payload.started_at, tz_name)
         if shift is None:
             raise ValidationError(
-                "No shift covers the call's start time.", code="NO_SHIFT_FOR_CALL"
+                "No shift covers the call's start time.", code="CALL_OUTSIDE_SHIFT"
             )
 
         call = Call(
@@ -241,7 +247,7 @@ class CallService:
             audio_format=payload.audio_format,
             duration_seconds=payload.duration_seconds,
             started_at=payload.started_at,
-            business_date=get_business_date(payload.started_at),
+            business_date=get_business_date(payload.started_at, tz_name),
         )
         self.calls.add(call)
         self.db.commit()

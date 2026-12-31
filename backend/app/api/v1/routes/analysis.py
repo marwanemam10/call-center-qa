@@ -7,6 +7,7 @@ from app.api.deps import Pagination, get_db, get_pagination, require_supervisor
 from app.schemas.analysis import (
     AnalysisRunListItem,
     AnalysisRunRead,
+    AnalysisRunStatusLiteral,
     PipelineStageStatusRead,
 )
 from app.schemas.common import COMMON_ERROR_RESPONSES, Page
@@ -26,7 +27,7 @@ def get_analysis_service(db: Session = Depends(get_db)) -> AnalysisService:
 
 @router.get("", response_model=Page[AnalysisRunListItem])
 def list_analysis_runs(
-    status: str | None = Query(
+    status: AnalysisRunStatusLiteral | None = Query(
         None, description="pending, processing, completed or failed"
     ),
     call_id: int | None = Query(None),

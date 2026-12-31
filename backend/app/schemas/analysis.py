@@ -1,8 +1,14 @@
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.call import AgentSummary
+
+AnalysisRunStatusLiteral = Literal["pending", "processing", "completed", "failed"]
+SentimentLiteral = Literal["positive", "neutral", "negative"]
+QCReviewStatusLiteral = Literal["pending_review", "under_review", "reviewed"]
+PipelineStageStatusLiteral = Literal["waiting", "running", "completed", "failed"]
 
 
 class CallCodeRef(BaseModel):
@@ -11,17 +17,25 @@ class CallCodeRef(BaseModel):
 
 
 class ComplianceResultRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     is_compliant: bool
     explanation: str
 
 
 class TicketValidationResultRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     is_ticket_consistent: bool
     explanation: str
 
 
 class SentimentResultRead(BaseModel):
-    sentiment: str = Field(examples=["positive", "neutral", "negative"])
+    """Call-level final sentiment output (separate from utterance-level sentiment)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    sentiment: SentimentLiteral = Field(examples=["positive", "neutral", "negative"])
     customer_satisfied: bool
     complaint_detected: bool
     complaint_summary: str | None
@@ -29,6 +43,8 @@ class SentimentResultRead(BaseModel):
 
 
 class SupervisorResultRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     final_explanation: str
 
 
@@ -54,8 +70,10 @@ class EvaluationScoresBlock(BaseModel):
 
 
 class QCReviewRef(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
-    status: str
+    status: QCReviewStatusLiteral
 
 
 class AnalysisRunRead(BaseModel):
@@ -64,7 +82,7 @@ class AnalysisRunRead(BaseModel):
     id: int
     call: CallCodeRef
     attempt: int
-    status: str
+    status: AnalysisRunStatusLiteral
     current_stage_key: str | None
     created_at: datetime
     started_at: datetime | None
@@ -81,7 +99,7 @@ class AnalysisRunListItem(BaseModel):
     call: CallCodeRef
     agent: AgentSummary
     attempt: int
-    status: str
+    status: AnalysisRunStatusLiteral
     current_stage_key: str | None
     total_score: float | None
     created_at: datetime
@@ -92,10 +110,14 @@ class AnalysisRunListItem(BaseModel):
 
 
 class PipelineStageStatusRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     stage_key: str
     name: str
     group: str
-    status: str = Field(description="waiting, running, completed or failed")
+    status: PipelineStageStatusLiteral = Field(
+        description="waiting, running, completed or failed"
+    )
     started_at: datetime | None
     finished_at: datetime | None
     error_type: str | None

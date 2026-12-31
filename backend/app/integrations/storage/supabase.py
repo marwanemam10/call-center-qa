@@ -135,6 +135,28 @@ class SupabaseAudioStorage(AudioStorage):
             path = "/" + path
         return f"{self.base_url}/storage/v1{path}"
 
+    def check_availability(self, *, timeout: float = 2.0) -> bool:
+        """Lightweight readiness check for the configured Supabase Storage project/bucket.
+
+        Issues a single GET on the bucket metadata endpoint: no uploads, downloads or
+        object listing.
+        """
+        endpoint = f"{self.base_url}/storage/v1/bucket/{quote(self.bucket, safe='')}"
+        try:
+            resp = self._client.get(endpoint, headers=self._headers, timeout=timeout)
+        except httpx.HTTPError as exc:
+            raise ServiceUnavailableError(
+                "Could not reach Supabase Storage.",
+                code="STORAGE_UNAVAILABLE",
+            ) from exc
+        if resp.status_code >= 400:
+            raise ServiceUnavailableError(
+                f"Supabase Storage bucket is unavailable (HTTP {resp.status_code}).",
+                code="STORAGE_UNAVAILABLE",
+                details={"bucket": self.bucket},
+            )
+        return True
+
     def list_objects(self, prefix: str = "", *, limit: int = 100, offset: int = 0) -> list[dict]:
         """List objects in a folder prefix (helper for scripts/seeders, not part of AudioStorage)."""
         endpoint = f"{self.base_url}/storage/v1/object/list/{self.bucket}"

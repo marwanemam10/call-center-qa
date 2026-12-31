@@ -1,4 +1,8 @@
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict
+
+RoleLiteral = Literal["agent", "supervisor"]
 
 
 class UserRead(BaseModel):
@@ -7,5 +11,5 @@ class UserRead(BaseModel):
     id: int
     full_name: str
     email: str
-    role: str
+    role: RoleLiteral
     is_active: bool

@@ -1,9 +1,19 @@
+import re
 from collections.abc import Sequence
 
-from sqlalchemy import String, func, select
+from sqlalchemy import String, func, select, update
 from sqlalchemy.orm import Session
 
+from app.core.time import utc_now
 from app.models.user import RefreshToken, User
+
+_EMPLOYEE_CODE_RE = re.compile(r"^EMP-(\d+)$", re.IGNORECASE)
+
+
+def parse_employee_code(value: str) -> int | None:
+    """Return the numeric id encoded in `EMP-<id>`, or None for other strings."""
+    match = _EMPLOYEE_CODE_RE.match(value.strip())
+    return int(match.group(1)) if match else None
 
 
 class UserRepository:
@@ -32,12 +42,17 @@ class UserRepository:
         if is_active is not None:
             stmt = stmt.where(User.is_active.is_(is_active))
         if search:
-            pattern = f"%{search.strip()}%"
-            stmt = stmt.where(
-                User.full_name.ilike(pattern)
-                | User.email.ilike(pattern)
-                | User.id.cast(String).ilike(pattern)
-            )
+            term = search.strip()
+            employee_id = parse_employee_code(term)
+            if employee_id is not None:
+                stmt = stmt.where(User.id == employee_id)
+            else:
+                pattern = f"%{term}%"
+                stmt = stmt.where(
+                    User.full_name.ilike(pattern)
+                    | User.email.ilike(pattern)
+                    | User.id.cast(String).ilike(pattern)
+                )
 
         sort_columns = {
             "full_name": User.full_name.asc(),
@@ -60,3 +75,15 @@ class UserRepository:
 
     def add_refresh_token(self, token: RefreshToken) -> None:
         self.db.add(token)
+
+    def revoke_all_refresh_tokens(self, user_id: int) -> bool:
+        """Revoke every active refresh token for `user_id`; return whether any changed."""
+        result = self.db.execute(
+            update(RefreshToken)
+            .where(
+                RefreshToken.user_id == user_id,
+                RefreshToken.revoked_at.is_(None),
+            )
+            .values(revoked_at=utc_now())
+        )
+        return (result.rowcount or 0) > 0

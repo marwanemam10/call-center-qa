@@ -58,9 +58,7 @@ class SettingService:
             qc_score_threshold=stored.get(
                 "qc_score_threshold", settings.DEFAULT_QC_SCORE_THRESHOLD
             ),
-            business_timezone=stored.get(
-                "business_timezone", settings.BUSINESS_TIMEZONE
-            ),
+            business_timezone=self.settings.get_business_timezone(),
             week_start_day=stored.get("week_start_day", settings.WEEK_START_DAY),
         )
 

@@ -1,6 +1,11 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field
+
+AnalysisStatusLiteral = Literal[
+    "not_sampled", "pending", "processing", "completed", "failed"
+]
 
 
 class AgentSummary(BaseModel):
@@ -30,7 +35,7 @@ class CallRead(BaseModel):
     started_at: datetime
     business_date: date
     duration_seconds: int
-    analysis_status: str = Field(
+    analysis_status: AnalysisStatusLiteral = Field(
         description="not_sampled, pending, processing, completed or failed"
     )
     slot_type: str | None = Field(

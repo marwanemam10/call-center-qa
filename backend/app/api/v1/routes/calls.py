@@ -14,7 +14,7 @@ from app.api.v1.routes.analysis import get_analysis_service
 from app.integrations.storage import get_audio_storage
 from app.integrations.storage.base import AudioStorage
 from app.schemas.analysis import AnalysisRunRead
-from app.schemas.call import AudioUrlResponse, CallCreate, CallRead
+from app.schemas.call import AnalysisStatusLiteral, AudioUrlResponse, CallCreate, CallRead
 from app.schemas.common import COMMON_ERROR_RESPONSES, Page
 from app.schemas.transcript import TranscriptRead
 from app.services.analysis_service import AnalysisService
@@ -39,11 +39,11 @@ def list_calls(
     search: str | None = Query(
         None, description="Call code or number (e.g. CALL-9040 or 9040)"
     ),
-    agent: str | None = Query(None, description="Agent full name (partial match)"),
+    agent: str | None = Query(None, description="Agent full name or employee code (EMP-<id>)"),
     agent_id: int | None = Query(None),
     category_id: int | None = Query(None),
     subcategory_id: int | None = Query(None),
-    analysis_status: str | None = Query(
+    analysis_status: AnalysisStatusLiteral | None = Query(
         None,
         description="not_sampled, pending, processing, completed or failed",
     ),

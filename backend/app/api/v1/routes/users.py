@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Pagination, get_db, get_pagination, require_supervisor
 from app.schemas.common import COMMON_ERROR_RESPONSES, Page
-from app.schemas.user import UserRead
+from app.schemas.user import RoleLiteral, UserRead
 from app.services.user_service import UserService
 
 router = APIRouter(
@@ -20,9 +20,9 @@ def get_user_service(db: Session = Depends(get_db)) -> UserService:
 
 @router.get("", response_model=Page[UserRead])
 def list_users(
-    role: str | None = Query(None, description="agent or supervisor"),
+    role: RoleLiteral | None = Query(None, description="agent or supervisor"),
     is_active: bool | None = Query(None),
-    search: str | None = Query(None, description="Name, email or numeric id"),
+    search: str | None = Query(None, description="Name, email, numeric id or EMP-<id>"),
     sort: str | None = Query(None, description="full_name, email, id (prefix - for desc)"),
     pagination: Pagination = Depends(get_pagination),
     service: UserService = Depends(get_user_service),

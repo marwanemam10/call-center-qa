@@ -33,8 +33,24 @@ class ReferenceRepository:
         ).all()
         return items, total
 
-    def list_kpis(self, *, is_active: bool | None) -> Sequence[KPI]:
+    def list_kpis(
+        self,
+        *,
+        is_active: bool | None,
+        offset: int,
+        limit: int,
+    ) -> tuple[Sequence[KPI], int]:
         stmt = select(KPI)
+
         if is_active is not None:
             stmt = stmt.where(KPI.is_active.is_(is_active))
-        return self.db.scalars(stmt.order_by(KPI.id)).all()
+
+        total = self.db.scalar(
+            select(func.count()).select_from(stmt.subquery())
+        ) or 0
+
+        items = self.db.scalars(
+            stmt.order_by(KPI.id).offset(offset).limit(limit)
+        ).all()
+
+        return items, total
