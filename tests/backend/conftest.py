@@ -17,11 +17,12 @@ BACKEND_DIR = PROJECT_ROOT / "backend"
 
 sys.path.insert(0, str(BACKEND_DIR))
 
-from datetime import time
+from datetime import date, datetime, time, timezone
+from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -29,8 +30,12 @@ from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
+from app.models.analysis_run import AnalysisRun
+from app.models.call import Call
+from app.models.selection import CallSelection, SelectionRun
 from app.models.shift import Shift
 from app.models.system import AppSetting
+from app.models.ticket import Ticket, TicketCategory, TicketSubcategory
 from app.models.user import RefreshToken, User
 
 TEST_TABLES = [
@@ -39,6 +44,19 @@ TEST_TABLES = [
     AppSetting.__table__,
     Shift.__table__,
 ]
+
+SELECTION_TEST_TABLES = [
+    TicketCategory.__table__,
+    TicketSubcategory.__table__,
+    Ticket.__table__,
+    Call.__table__,
+    SelectionRun.__table__,
+    CallSelection.__table__,
+    AnalysisRun.__table__,
+]
+
+SELECTION_DAY_1 = date(2026, 12, 27)
+SELECTION_DAY_2 = date(2026, 12, 28)
 
 
 @pytest.fixture()
@@ -58,7 +76,8 @@ def env():
     @event.listens_for(Session, "before_flush")
     def _assign_ids(session, flush_context, instances):
         for obj in session.new:
-            if isinstance(obj, (User, RefreshToken)) and obj.id is None:
+            pk = inspect(obj).mapper.primary_key
+            if len(pk) == 1 and pk[0].name == "id" and getattr(obj, "id") is None:
                 obj.id = next(ids)
 
     supervisor = User(
@@ -95,3 +114,66 @@ def env():
     event.remove(Session, "before_flush", _assign_ids)
     db.close()
     engine.dispose()
+
+
+@pytest.fixture()
+def selection_env(env):
+    """Extends `env` with selection tables and calls on two business dates (SQLite only)."""
+    client, supervisor, agent = env
+    db = next(client.app.dependency_overrides[get_db]())
+    Base.metadata.create_all(db.get_bind(), tables=SELECTION_TEST_TABLES)
+
+    category = TicketCategory(id=1, name="Cards")
+    subcategory = TicketSubcategory(
+        id=1,
+        category_id=1,
+        name="Card Issue",
+        avg_duration_min=Decimal("5.00"),
+        target_duration_min=Decimal("5.00"),
+    )
+    ticket = Ticket(
+        id=1,
+        subcategory_id=1,
+        description="Card issue",
+        resolution_status="resolved",
+    )
+    db.add_all([category, subcategory, ticket])
+    db.add_all(
+        [
+            Call(
+                id=1,
+                agent_id=agent.id,
+                ticket_id=1,
+                shift_id=1,
+                storage_uri="supabase://calls-audio/day1-1.aac",
+                audio_format="aac",
+                duration_seconds=300,
+                started_at=datetime(2026, 12, 27, 9, 0, tzinfo=timezone.utc),
+                business_date=SELECTION_DAY_1,
+            ),
+            Call(
+                id=2,
+                agent_id=agent.id,
+                ticket_id=1,
+                shift_id=1,
+                storage_uri="supabase://calls-audio/day1-2.aac",
+                audio_format="aac",
+                duration_seconds=420,
+                started_at=datetime(2026, 12, 27, 10, 0, tzinfo=timezone.utc),
+                business_date=SELECTION_DAY_1,
+            ),
+            Call(
+                id=3,
+                agent_id=agent.id,
+                ticket_id=1,
+                shift_id=1,
+                storage_uri="supabase://calls-audio/day2-1.aac",
+                audio_format="aac",
+                duration_seconds=360,
+                started_at=datetime(2026, 12, 28, 9, 0, tzinfo=timezone.utc),
+                business_date=SELECTION_DAY_2,
+            ),
+        ]
+    )
+    db.commit()
+    yield client, db, agent
