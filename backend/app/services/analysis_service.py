@@ -1,4 +1,5 @@
 from datetime import date
+from typing import get_args
 
 from sqlalchemy.orm import Session
 
@@ -15,6 +16,7 @@ from app.schemas.analysis import (
     AnalysisResultsBlock,
     AnalysisRunListItem,
     AnalysisRunRead,
+    AnalysisRunStatusLiteral,
     CallCodeRef,
     ComplianceResultRead,
     EvaluationScoresBlock,
@@ -29,7 +31,7 @@ from app.schemas.call import AgentSummary
 from app.schemas.common import Page
 from app.services.ticket_service import enum_str
 
-RUN_STATUSES = frozenset({"pending", "processing", "completed", "failed"})
+RUN_STATUSES = frozenset(get_args(AnalysisRunStatusLiteral))
 SORTABLE_FIELDS = frozenset({"created_at", "-created_at"})
 
 

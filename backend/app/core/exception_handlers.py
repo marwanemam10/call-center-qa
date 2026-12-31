@@ -6,13 +6,14 @@
 import logging
 from typing import Any
 
+from pydantic import ValidationError as PydanticValidationError
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.core.errors import AppError
+from app.core.errors import AppError, normalize_details
 from app.core.request_id import REQUEST_ID_HEADER, get_request_id
 
 logger = logging.getLogger(__name__)
@@ -36,18 +37,22 @@ def _error_response(
     message: str,
     details: Any = None,
     headers: dict[str, str] | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> JSONResponse:
     request_id = get_request_id(request)
+    content: dict[str, Any] = {
+        "error": {
+            "code": code,
+            "message": message,
+            "details": jsonable_encoder(normalize_details(details)),
+            "request_id": request_id,
+        }
+    }
+    if extra:
+        content.update(extra)
     response = JSONResponse(
         status_code=status_code,
-        content={
-            "error": {
-                "code": code,
-                "message": message,
-                "details": details,
-                "request_id": request_id,
-            }
-        },
+        content=content,
         headers=headers,
     )
     response.headers[REQUEST_ID_HEADER] = request_id
@@ -60,7 +65,7 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
         exc.status_code,
         exc.code,
         exc.message,
-        jsonable_encoder(exc.details),
+        exc.details,
         exc.headers,
     )
 
@@ -68,6 +73,23 @@ async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
 async def request_validation_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
+    details = [
+        {
+            "field": ".".join(str(part) for part in err["loc"]),
+            "message": err["msg"],
+            "type": err["type"],
+        }
+        for err in exc.errors()
+    ]
+    return _error_response(
+        request, 422, "VALIDATION_ERROR", "Request validation failed.", details
+    )
+
+
+async def pydantic_validation_handler(
+    request: Request, exc: PydanticValidationError
+) -> JSONResponse:
+    """Pydantic errors raised directly inside handlers must not become 500s."""
     details = [
         {
             "field": ".".join(str(part) for part in err["loc"]),
@@ -106,5 +128,6 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(RequestValidationError, request_validation_handler)
+    app.add_exception_handler(PydanticValidationError, pydantic_validation_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

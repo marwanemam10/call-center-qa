@@ -9,7 +9,7 @@ from app.api.deps import (
     require_supervisor,
 )
 from app.schemas.common import COMMON_ERROR_RESPONSES, Page
-from app.schemas.ticket import TicketCreate, TicketRead
+from app.schemas.ticket import ResolutionStatusLiteral, TicketCreate, TicketRead
 from app.services.ticket_service import TicketService
 
 router = APIRouter(
@@ -28,7 +28,7 @@ def list_tickets(
     category_id: int | None = Query(None),
     subcategory_id: int | None = Query(None),
     is_complaint: bool | None = Query(None),
-    resolution_status: str | None = Query(
+    resolution_status: ResolutionStatusLiteral | None = Query(
         None, description="open, resolved or escalated"
     ),
     pagination: Pagination = Depends(get_pagination),

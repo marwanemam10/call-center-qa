@@ -1,6 +1,17 @@
 from typing import Any
 
 
+def normalize_details(details: Any) -> list[Any]:
+    """Always expose `error.details` as a list in API responses."""
+    if details is None:
+        return []
+    if isinstance(details, list):
+        return details
+    if isinstance(details, tuple):
+        return list(details)
+    return [details]
+
+
 class AppError(Exception):
     """Base class for all expected (handled) errors."""
 
@@ -19,7 +30,7 @@ class AppError(Exception):
         self.message = message or self.default_message
         if code is not None:
             self.code = code.upper()  # per-instance override, e.g. "CALL_NOT_FOUND"
-        self.details = details
+        self.details = normalize_details(details)
         super().__init__(self.message)
 
 

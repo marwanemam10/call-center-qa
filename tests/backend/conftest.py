@@ -7,7 +7,6 @@ os.environ.setdefault("DATABASE_URL", "postgresql+psycopg://u:p@localhost:5432/d
 os.environ["SUPABASE_URL"] = "https://test-project.supabase.co"
 os.environ["SUPABASE_SERVICE_ROLE_KEY"] = "test-service-role-key"
 os.environ["SUPABASE_STORAGE_BUCKET"] = "calls-audio"
-os.environ.setdefault("AUDIO_URL_EXPIRES_SECONDS", "900")
 
 import sys
 from pathlib import Path

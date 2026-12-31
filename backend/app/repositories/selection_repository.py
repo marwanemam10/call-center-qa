@@ -2,14 +2,13 @@ from collections.abc import Sequence
 from datetime import date
 
 from sqlalchemy import delete, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.analysis_run import AnalysisRun
 from app.models.call import Call
 from app.models.selection import CallSelection, SelectionRun
 from app.models.shift import Shift
 from app.models.ticket import Ticket, TicketSubcategory
-from app.models.user import User
 
 # Run statuses that block a second run for the same shift.
 # (Failed runs may be retried.)
@@ -104,6 +103,8 @@ class SelectionRepository:
         *,
         shift_id: int | None,
         business_date: date | None,
+        date_from: date | None,
+        date_to: date | None,
         status: str | None,
         offset: int,
         limit: int,
@@ -113,6 +114,10 @@ class SelectionRepository:
             stmt = stmt.where(SelectionRun.shift_id == shift_id)
         if business_date is not None:
             stmt = stmt.where(SelectionRun.business_date == business_date)
+        if date_from is not None:
+            stmt = stmt.where(SelectionRun.business_date >= date_from)
+        if date_to is not None:
+            stmt = stmt.where(SelectionRun.business_date <= date_to)
         if status is not None:
             stmt = stmt.where(SelectionRun.status == status)
 
@@ -136,33 +141,43 @@ class SelectionRepository:
     def list_selections(
         self,
         *,
-        run_id: int | None,
+        selection_run_id: int | None,
         shift_id: int | None,
         business_date: date | None,
+        date_from: date | None,
+        date_to: date | None,
         agent_id: int | None,
         slot_type: str | None,
         offset: int,
         limit: int,
-    ) -> tuple[Sequence[tuple], int]:
-        """Rows of (CallSelection, agent_id, agent_full_name)."""
-        stmt = select(CallSelection, User.id, User.full_name).join(
-            User, CallSelection.agent_id == User.id
+    ) -> tuple[Sequence[CallSelection], int]:
+        """Selections with `call` and `agent` eagerly loaded (no N+1 queries)."""
+        stmt = select(CallSelection).join(
+            SelectionRun, CallSelection.selection_run_id == SelectionRun.id
         )
-        if business_date is not None:
-            stmt = stmt.join(
-                SelectionRun, CallSelection.selection_run_id == SelectionRun.id
-            ).where(SelectionRun.business_date == business_date)
-        if run_id is not None:
-            stmt = stmt.where(CallSelection.selection_run_id == run_id)
+        if selection_run_id is not None:
+            stmt = stmt.where(CallSelection.selection_run_id == selection_run_id)
         if shift_id is not None:
             stmt = stmt.where(CallSelection.shift_id == shift_id)
+        if business_date is not None:
+            stmt = stmt.where(SelectionRun.business_date == business_date)
+        if date_from is not None:
+            stmt = stmt.where(SelectionRun.business_date >= date_from)
+        if date_to is not None:
+            stmt = stmt.where(SelectionRun.business_date <= date_to)
         if agent_id is not None:
             stmt = stmt.where(CallSelection.agent_id == agent_id)
         if slot_type is not None:
             stmt = stmt.where(CallSelection.slot_type == slot_type)
 
         total = self.db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
-        rows = self.db.execute(
-            stmt.order_by(CallSelection.id.desc()).offset(offset).limit(limit)
+        rows = self.db.scalars(
+            stmt.options(
+                selectinload(CallSelection.call),
+                selectinload(CallSelection.agent),
+            )
+            .order_by(CallSelection.id.desc())
+            .offset(offset)
+            .limit(limit)
         ).all()
         return rows, total

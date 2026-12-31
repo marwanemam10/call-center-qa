@@ -3,7 +3,7 @@ from datetime import timedelta, timezone
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.errors import UnauthorizedError
+from app.core.errors import ForbiddenError, UnauthorizedError
 from app.core.security import (
     create_access_token,
     generate_refresh_token,
@@ -47,7 +47,9 @@ class AuthService:
         if not verify_password(payload.password, user.password_hash if user else None):
             raise UnauthorizedError("Invalid email or password.")
         if not user.is_active:
-            raise UnauthorizedError("User account is inactive.")
+            raise ForbiddenError("User account is inactive.")
+        if str(getattr(user.role, "value", user.role)) != "supervisor":
+            raise ForbiddenError("Supervisor role required.")
         pair = self._issue_pair(user)
         self.db.commit()
         return pair
@@ -60,21 +62,29 @@ class AuthService:
             raise UnauthorizedError("Invalid or expired refresh token.")
         user = self.users.get(token.user_id)
         if user is None or not user.is_active:
-            raise UnauthorizedError("User not found or inactive.")
+            raise ForbiddenError("User not found or inactive.")
+        if str(getattr(user.role, "value", user.role)) != "supervisor":
+            raise ForbiddenError("Supervisor role required.")
 
         token.revoked_at = utc_now()
         pair = self._issue_pair(user)
         self.db.commit()
         return pair
 
-    def logout(self, payload: RefreshRequest, current_user: User) -> None:
-        """Revoke the refresh token if it belongs to the current user (idempotent)."""
-        token = self.users.get_refresh_token(hash_token(payload.refresh_token))
-        if (
-            token is not None
-            and token.user_id == current_user.id
-            and token.revoked_at is None
-        ):
+    def logout(self, current_user: User, refresh_token: str | None = None) -> None:
+        """Revoke one owned refresh token, or all of the current user's tokens if omitted."""
+        if refresh_token is None:
+            changed = self.users.revoke_all_refresh_tokens(current_user.id)
+            if changed:
+                self.db.commit()
+            return
+
+        token = self.users.get_refresh_token(hash_token(refresh_token))
+        if token is None:
+            raise UnauthorizedError("Invalid refresh token.")
+        if token.user_id != current_user.id:
+            raise ForbiddenError("Refresh token does not belong to the current user.")
+        if token.revoked_at is None:
             token.revoked_at = utc_now()
             self.db.commit()
 

@@ -75,8 +75,10 @@ def get_current_user(
         raise UnauthorizedError("Authentication is required.")
     user_id = decode_access_token(token)
     user = db.get(User, user_id)
-    if user is None or not user.is_active:
-        raise UnauthorizedError("User not found or inactive.")
+    if user is None:
+        raise UnauthorizedError("User not found.")
+    if not user.is_active:
+        raise ForbiddenError("User account is inactive.")
     return user
 
 

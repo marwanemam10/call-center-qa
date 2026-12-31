@@ -9,7 +9,7 @@ from app.models.evaluation import KPI
 from app.models.ticket import TicketCategory
 from app.repositories.reference_repository import ReferenceRepository
 from app.schemas.common import Page
-from app.schemas.reference import ShiftRead
+from app.schemas.reference import ShiftRead, KpiRead
 
 
 class ReferenceService:
@@ -19,8 +19,24 @@ class ReferenceService:
     def list_ticket_categories(self) -> Sequence[TicketCategory]:
         return self.repo.list_categories()
 
-    def list_kpis(self, *, is_active: bool | None) -> Sequence[KPI]:
-        return self.repo.list_kpis(is_active=is_active)
+    def list_kpis(
+        self,
+        *,
+        is_active: bool | None,
+        pagination: Pagination,
+    ) -> Page[KpiRead]:
+        items, total = self.repo.list_kpis(
+            is_active=is_active,
+            offset=pagination.offset,
+            limit=pagination.limit,
+        )
+
+        return Page.create(
+            [KpiRead.model_validate(kpi) for kpi in items],
+            total,
+            pagination.page,
+            pagination.page_size,
+        )
 
     def list_shifts(
         self,

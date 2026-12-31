@@ -1,11 +1,13 @@
+import json
 from urllib.parse import parse_qs
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Body, Depends, Request, status
+from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, require_supervisor
 from app.core.errors import ValidationError
-from app.schemas.auth import LoginRequest, MeRead, RefreshRequest, TokenPair
+from app.schemas.auth import LoginRequest, LogoutRequest, MeRead, RefreshRequest, TokenPair
 from app.schemas.common import COMMON_ERROR_RESPONSES
 from app.services.auth_service import AuthService
 
@@ -62,29 +64,50 @@ async def login(
     Authorize button, or JSON `{email, password}` for direct API clients.
     """
     content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-    if content_type == "application/json":
-        payload = LoginRequest.model_validate(await request.json())
-    elif content_type == "application/x-www-form-urlencoded":
-        # Parse urlencoded directly (Swagger OAuth2 Authorize flow); no multipart parser needed.
-        form = parse_qs((await request.body()).decode("utf-8"))
-        username = (form.get("username") or form.get("email") or [None])[-1]
-        password = (form.get("password") or [None])[-1]
-        if not username or not password:
-            raise ValidationError(
-                "username (email) and password are required.",
-                details={"fields": ["username", "password"]},
-            )
-        payload = LoginRequest(email=username, password=password)
-    else:
-        form = await request.form()
-        username = form.get("username") or form.get("email")
-        password = form.get("password")
-        if not isinstance(username, str) or not isinstance(password, str) or not username or not password:
-            raise ValidationError(
-                "username (email) and password are required.",
-                details={"fields": ["username", "password"]},
-            )
-        payload = LoginRequest(email=username, password=password)
+    try:
+        if content_type == "application/json" or not content_type:
+            raw = await request.body()
+            try:
+                data = json.loads(raw)
+            except (ValueError, UnicodeDecodeError) as exc:
+                raise ValidationError("Malformed JSON login payload.") from exc
+            if not isinstance(data, dict):
+                raise ValidationError("Login payload must be a JSON object.")
+            payload = LoginRequest.model_validate(data)
+        elif content_type == "application/x-www-form-urlencoded":
+            # Parse urlencoded directly (Swagger OAuth2 Authorize flow); no multipart parser needed.
+            try:
+                form = parse_qs((await request.body()).decode("utf-8"))
+            except UnicodeDecodeError as exc:
+                raise ValidationError("Malformed form login payload.") from exc
+            username = (form.get("username") or form.get("email") or [None])[-1]
+            password = (form.get("password") or [None])[-1]
+            if not username or not password:
+                raise ValidationError(
+                    "username (email) and password are required.",
+                    details={"fields": ["username", "password"]},
+                )
+            payload = LoginRequest(email=username, password=password)
+        else:
+            form = await request.form()
+            username = form.get("username") or form.get("email")
+            password = form.get("password")
+            if not isinstance(username, str) or not isinstance(password, str) or not username or not password:
+                raise ValidationError(
+                    "username (email) and password are required.",
+                    details={"fields": ["username", "password"]},
+                )
+            payload = LoginRequest(email=username, password=password)
+    except PydanticValidationError as exc:
+        details = [
+            {
+                "field": ".".join(str(part) for part in err["loc"]),
+                "message": err["msg"],
+                "type": err["type"],
+            }
+            for err in exc.errors()
+        ]
+        raise ValidationError("Invalid login payload.", details=details) from exc
 
     return service.login(payload)
 
@@ -104,12 +127,12 @@ def refresh(
     responses=COMMON_ERROR_RESPONSES,
 )
 def logout(
-    payload: RefreshRequest,
+    payload: LogoutRequest | None = Body(default=None),
     user=Depends(require_supervisor),
     service: AuthService = Depends(get_auth_service),
 ):
-    """Revoke the current user's refresh token."""
-    service.logout(payload, user)
+    """Revoke the given refresh token if owned by the current user, or all of their tokens."""
+    service.logout(user, payload.refresh_token if payload is not None else None)
 
 
 @router.get("/me", response_model=MeRead, responses=COMMON_ERROR_RESPONSES)

@@ -11,6 +11,7 @@ class TicketSubcategoryRead(BaseModel):
     name: str
     avg_duration_min: Decimal
     target_duration_min: Decimal
+    is_active: bool
 
 
 class TicketCategoryRead(BaseModel):

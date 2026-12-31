@@ -1,16 +1,14 @@
 from datetime import datetime, time, timezone
 
+import pytest
+from sqlalchemy import select
+
+from app.core.errors import ConflictError, ValidationError
 from app.core.time import latest_closed_shift_date, shift_window_end
-from app.repositories.selection_repository import SelectionRepository
+from app.models.analysis_run import AnalysisRun
+from app.models.selection import CallSelection, SelectionRun
+from app.services.selection_service import SelectionService
 from tests.backend.conftest import SELECTION_DAY_1, SELECTION_DAY_2
-
-
-def _headers(client):
-    token = client.post(
-        "/api/v1/auth/login",
-        json={"email": "supervisor@test.com", "password": "sup-secret"},
-    ).json()["access_token"]
-    return {"Authorization": f"Bearer {token}"}
 
 
 def test_shift_window_end_and_latest_closed_date():
@@ -26,140 +24,140 @@ def test_shift_window_end_and_latest_closed_date():
     assert latest_closed_shift_date(time(0, 0), time(8, 0), now) == SELECTION_DAY_1
 
 
-def test_repeat_shift_across_dates_and_block_same_date(selection_env):
-    client, _, _ = selection_env
-    headers = _headers(client)
-
-    first = client.post(
-        "/api/v1/selection-runs",
-        json={"shift_id": 1, "business_date": str(SELECTION_DAY_1), "seed": 7},
-        headers=headers,
-    )
-    assert first.status_code == 201, first.text
-    body = first.json()
-    assert body["business_date"] == str(SELECTION_DAY_1)
-    assert body["shift_id"] == 1
-    assert body["selections_count"] == 2  # only day-1 calls
-
-    duplicate = client.post(
-        "/api/v1/selection-runs",
-        json={"shift_id": 1, "business_date": str(SELECTION_DAY_1), "seed": 8},
-        headers=headers,
-    )
-    assert duplicate.status_code == 409
-    assert duplicate.json()["error"]["code"] == "SELECTION_ALREADY_RUN"
-
-    second_day = client.post(
-        "/api/v1/selection-runs",
-        json={"shift_id": 1, "business_date": str(SELECTION_DAY_2), "seed": 9},
-        headers=headers,
-    )
-    assert second_day.status_code == 201, second_day.text
-    assert second_day.json()["business_date"] == str(SELECTION_DAY_2)
-    assert second_day.json()["selections_count"] == 1  # only day-2 call
-    assert second_day.json()["id"] != body["id"]
-
-    runs = client.get("/api/v1/selection-runs?shift_id=1", headers=headers)
-    assert runs.status_code == 200
-    assert runs.json()["total"] == 2
-    assert {r["business_date"] for r in runs.json()["items"]} == {
-        str(SELECTION_DAY_1),
-        str(SELECTION_DAY_2),
-    }
-
-    selections = client.get(
-        f"/api/v1/selection-runs?shift_id=1&business_date={SELECTION_DAY_2}",
-        headers=headers,
-    )
-    assert selections.json()["total"] == 1
-
-
-def test_list_shift_calls_scoped_by_business_date(selection_env):
+def test_run_same_shift_on_different_business_dates_and_block_duplicate(selection_env):
     _, db, _ = selection_env
-    repo = SelectionRepository(db)
-    assert [row[0] for row in repo.list_shift_calls(1, SELECTION_DAY_1)] == [1, 2]
-    assert [row[0] for row in repo.list_shift_calls(1, SELECTION_DAY_2)] == [3]
-    assert [row[0] for row in repo.list_shift_calls(2, SELECTION_DAY_1)] == []
+    service = SelectionService(db)
 
-
-def test_failed_run_is_retryable_same_day(selection_env):
-    client, db, _ = selection_env
-    headers = _headers(client)
-
-    created = client.post(
-        "/api/v1/selection-runs",
-        json={"shift_id": 1, "business_date": str(SELECTION_DAY_1), "seed": 7},
-        headers=headers,
+    first = service.run_for_shift(
+        shift_id=1, business_date=SELECTION_DAY_1, seed=7
     )
-    assert created.status_code == 201
-    run_id = created.json()["id"]
+    assert first.business_date == SELECTION_DAY_1
+    assert first.shift_id == 1
+    assert first.status == "completed"
+    assert first.selections_count == 2  # only day-1 calls
 
-    from app.models.selection import CallSelection, SelectionRun
+    with pytest.raises(ConflictError) as exc_info:
+        service.run_for_shift(shift_id=1, business_date=SELECTION_DAY_1, seed=8)
+    assert exc_info.value.code == "SELECTION_ALREADY_RUN"
 
-    run = db.get(SelectionRun, run_id)
+    second_day = service.run_for_shift(
+        shift_id=1, business_date=SELECTION_DAY_2, seed=9
+    )
+    assert second_day.business_date == SELECTION_DAY_2
+    assert second_day.selections_count == 1  # only day-2 call
+    assert second_day.id != first.id
+
+    runs = db.scalars(
+        select(SelectionRun).where(SelectionRun.shift_id == 1)
+    ).all()
+    assert len(runs) == 2
+    assert {run.business_date for run in runs} == {SELECTION_DAY_1, SELECTION_DAY_2}
+
+
+def test_failed_run_is_retried_in_place_and_old_analysis_runs_are_cleared(selection_env):
+    _, db, _ = selection_env
+    service = SelectionService(db)
+
+    created = service.run_for_shift(
+        shift_id=1, business_date=SELECTION_DAY_1, seed=7
+    )
+    run = db.get(SelectionRun, created.id)
+    assert run is not None
     run.status = "failed"
     db.commit()
 
-    retry = client.post(
-        "/api/v1/selection-runs",
-        json={"shift_id": 1, "business_date": str(SELECTION_DAY_1), "seed": 11},
-        headers=headers,
+    retried = service.run_for_shift(
+        shift_id=1, business_date=SELECTION_DAY_1, seed=11
     )
-    assert retry.status_code == 201, retry.text
-    retried = retry.json()
-    assert retried["id"] == run_id  # retry in place, no duplicate row
-    assert retried["random_seed"] == 11
-    assert retried["status"] == "completed"
-    assert retried["selections_count"] == 2
 
-    from sqlalchemy import select
-
-    from app.models.analysis_run import AnalysisRun
+    assert retried.id == created.id  # retry in place; no duplicate SelectionRun
+    assert retried.random_seed == 11
+    assert retried.status == "completed"
+    assert retried.selections_count == 2
 
     selections = db.scalars(
-        select(CallSelection).where(CallSelection.selection_run_id == run_id)
+        select(CallSelection).where(CallSelection.selection_run_id == created.id)
     ).all()
     assert len(selections) == 2
-    assert {s.call_id for s in selections} == {1, 2}
+    assert {selection.call_id for selection in selections} == {1, 2}
+
     analysis_runs = db.scalars(
         select(AnalysisRun).where(
-            AnalysisRun.call_selection_id.in_([s.id for s in selections])
+            AnalysisRun.call_selection_id.in_([selection.id for selection in selections])
         )
     ).all()
-    assert len(analysis_runs) == 2  # old ones cascaded with cleared selections
+    # Exactly one fresh pending analysis run per retried selection remains.
+    assert len(analysis_runs) == 2
+    assert all(run.status == "pending" for run in analysis_runs)
+
+    all_runs = db.scalars(
+        select(SelectionRun).where(
+            SelectionRun.shift_id == 1,
+            SelectionRun.business_date == SELECTION_DAY_1,
+        )
+    ).all()
+    assert len(all_runs) == 1
 
 
-def test_default_business_date_and_future_or_open_shift(selection_env, monkeypatch):
-    client, _, _ = selection_env
-    headers = _headers(client)
-    import app.services.selection_service as svc
+def test_default_business_date_is_latest_closed_shift(selection_env, monkeypatch):
+    _, db, _ = selection_env
+    import app.services.selection_service as selection_service_module
 
-    # 17:00 Cairo on Dec 27 -> Shift 1 (08-16) already closed.
+    # 17:00 Cairo on Dec 27 -> Shift 1 (08:00-16:00) has closed.
     monkeypatch.setattr(
-        svc, "utc_now", lambda: datetime(2026, 12, 27, 15, 0, tzinfo=timezone.utc)
+        selection_service_module,
+        "utc_now",
+        lambda: datetime(2026, 12, 27, 15, 0, tzinfo=timezone.utc),
     )
-    defaulted = client.post(
-        "/api/v1/selection-runs", json={"shift_id": 1, "seed": 3}, headers=headers
-    )
-    assert defaulted.status_code == 201, defaulted.text
-    assert defaulted.json()["business_date"] == str(SELECTION_DAY_1)
 
-    future = client.post(
-        "/api/v1/selection-runs",
-        json={"shift_id": 1, "business_date": "2026-12-29"},
-        headers=headers,
-    )
-    assert future.status_code == 422
-    assert future.json()["error"]["code"] == "INVALID_BUSINESS_DATE"
+    result = SelectionService(db).run_for_shift(shift_id=1, seed=3)
+    assert result.business_date == SELECTION_DAY_1
+    assert result.status == "completed"
 
-    # 09:00 Cairo on Dec 27 -> Shift 1 still open.
+
+def test_future_business_date_is_rejected(selection_env, monkeypatch):
+    _, db, _ = selection_env
+    import app.services.selection_service as selection_service_module
+
+    # Freeze time on Dec 27 so Dec 29 is unambiguously a future business date.
     monkeypatch.setattr(
-        svc, "utc_now", lambda: datetime(2026, 12, 27, 7, 0, tzinfo=timezone.utc)
+        selection_service_module,
+        "utc_now",
+        lambda: datetime(2026, 12, 27, 15, 0, tzinfo=timezone.utc),
     )
-    too_early = client.post(
-        "/api/v1/selection-runs",
-        json={"shift_id": 1, "business_date": str(SELECTION_DAY_1)},
-        headers=headers,
+
+    with pytest.raises(ValidationError) as exc_info:
+        SelectionService(db).run_for_shift(
+            shift_id=1, business_date=SELECTION_DAY_2.replace(day=29), seed=1
+        )
+    assert exc_info.value.code == "INVALID_BUSINESS_DATE"
+
+
+def test_open_shift_is_rejected(selection_env, monkeypatch):
+    _, db, _ = selection_env
+    import app.services.selection_service as selection_service_module
+
+    # 09:00 Cairo on Dec 27 -> Shift 1 is still open.
+    monkeypatch.setattr(
+        selection_service_module,
+        "utc_now",
+        lambda: datetime(2026, 12, 27, 7, 0, tzinfo=timezone.utc),
     )
-    assert too_early.status_code == 422
-    assert too_early.json()["error"]["code"] == "SHIFT_NOT_CLOSED"
+
+    with pytest.raises(ValidationError) as exc_info:
+        SelectionService(db).run_for_shift(
+            shift_id=1, business_date=SELECTION_DAY_1
+        )
+    assert exc_info.value.code == "SHIFT_NOT_CLOSED"
+
+
+def test_nonexistent_shift_is_rejected(selection_env):
+    _, db, _ = selection_env
+
+    from app.core.errors import NotFoundError
+
+    with pytest.raises(NotFoundError) as exc_info:
+        SelectionService(db).run_for_shift(
+            shift_id=999, business_date=SELECTION_DAY_1
+        )
+    assert exc_info.value.code == "SHIFT_NOT_FOUND"

@@ -40,10 +40,14 @@ def list_shifts(
     )
 
 
-@router.get("/kpis", response_model=list[KpiRead])
+@router.get("/kpis", response_model=Page[KpiRead])
 def list_kpis(
     is_active: bool | None = Query(None, description="Filter by active status"),
+    pagination: Pagination = Depends(get_pagination),
     service: ReferenceService = Depends(get_reference_service),
 ):
     """KPI definitions and weights."""
-    return service.list_kpis(is_active=is_active)
+    return service.list_kpis(
+        is_active=is_active,
+        pagination=pagination,
+    )

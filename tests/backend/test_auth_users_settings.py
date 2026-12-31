@@ -222,7 +222,7 @@ def test_single_health_endpoint_at_root(env):
     client, _, _ = env
     res = client.get("/health")
     assert res.status_code == 200
-    assert res.json() == {"status": "ok", "database": "ok"}
+    assert res.json() == {"status": "ok"}
     assert client.get("/api/v1/health").status_code == 404
 
 

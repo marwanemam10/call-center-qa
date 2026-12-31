@@ -5,6 +5,7 @@ from sqlalchemy import String, and_, false, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.time import local_time_of, time_in_shift_window
+from app.repositories.user_repository import parse_employee_code
 from app.models.analysis_run import AnalysisRun
 from app.models.call import Call
 from app.models.evaluation import EvaluationScore
@@ -97,9 +98,14 @@ class CallRepository:
                 else stmt.where(false())
             )
         if agent and agent.strip():
-            stmt = stmt.join(User, Call.agent_id == User.id).where(
-                User.full_name.ilike(f"%{agent.strip()}%")
-            )
+            agent_term = agent.strip()
+            employee_id = parse_employee_code(agent_term)
+            if employee_id is not None:
+                stmt = stmt.where(Call.agent_id == employee_id)
+            else:
+                stmt = stmt.join(User, Call.agent_id == User.id).where(
+                    User.full_name.ilike(f"%{agent_term}%")
+                )
         if agent_id is not None:
             stmt = stmt.where(Call.agent_id == agent_id)
         if shift_id is not None:
@@ -211,8 +217,10 @@ class CallRepository:
     def get_user(self, user_id: int) -> User | None:
         return self.db.get(User, user_id)
 
-    def find_shift_containing(self, moment: datetime) -> Shift | None:
-        local_t = local_time_of(moment)
+    def find_shift_containing(
+        self, moment: datetime, tz_name: str | None = None
+    ) -> Shift | None:
+        local_t = local_time_of(moment, tz_name)
         shifts = self.db.scalars(select(Shift).order_by(Shift.id)).all()
         return next(
             (s for s in shifts if time_in_shift_window(s.start_at, s.end_at, local_t)),

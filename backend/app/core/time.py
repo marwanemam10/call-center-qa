@@ -4,8 +4,13 @@ from zoneinfo import ZoneInfo
 from app.core.config import settings
 
 
-def get_business_tz() -> ZoneInfo:
-    return ZoneInfo(settings.BUSINESS_TIMEZONE)
+def get_business_tz(tz_name: str | None = None) -> ZoneInfo:
+    """Return the business ZoneInfo; falls back to `settings.BUSINESS_TIMEZONE`.
+
+    No database access here: callers that need the runtime `app_settings` value
+    resolve it from their DB session and pass `tz_name` explicitly.
+    """
+    return ZoneInfo(tz_name or settings.BUSINESS_TIMEZONE)
 
 
 def utc_now() -> datetime:
@@ -13,21 +18,21 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def to_business_tz(dt: datetime) -> datetime:
-    """Convert a timezone-aware datetime to the configured business timezone."""
+def to_business_tz(dt: datetime, tz_name: str | None = None) -> datetime:
+    """Convert a timezone-aware datetime to the effective business timezone."""
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(get_business_tz())
+    return dt.astimezone(get_business_tz(tz_name))
 
 
-def get_business_date(dt: datetime) -> date:
-    """Calculate business_date in Africa/Cairo from a UTC timestamp."""
-    return to_business_tz(dt).date()
+def get_business_date(dt: datetime, tz_name: str | None = None) -> date:
+    """Calculate business_date in the effective business timezone from a UTC timestamp."""
+    return to_business_tz(dt, tz_name).date()
 
 
-def local_time_of(dt: datetime) -> time:
-    """Return the wall-clock time of `dt` in the business timezone."""
-    return to_business_tz(dt).time()
+def local_time_of(dt: datetime, tz_name: str | None = None) -> time:
+    """Return the wall-clock time of `dt` in the effective business timezone."""
+    return to_business_tz(dt, tz_name).time()
 
 
 def time_in_shift_window(start: time, end: time, moment: time) -> bool:
@@ -41,24 +46,26 @@ def time_in_shift_window(start: time, end: time, moment: time) -> bool:
     return moment >= start or moment < end
 
 
-def shift_window_end(business_date: date, start_at: time, end_at: time) -> datetime:
+def shift_window_end(
+    business_date: date, start_at: time, end_at: time, tz_name: str | None = None
+) -> datetime:
     """End timestamp (business tz) of the shift window starting on `business_date`.
 
     Overnight windows (end_at <= start_at, e.g. 16:00 -> 00:00) finish the next day.
     """
     end_day = business_date if end_at > start_at else business_date + timedelta(days=1)
-    return datetime.combine(end_day, end_at, tzinfo=get_business_tz())
+    return datetime.combine(end_day, end_at, tzinfo=get_business_tz(tz_name))
 
 
 def latest_closed_shift_date(
-    start_at: time, end_at: time, now_utc: datetime
+    start_at: time, end_at: time, now_utc: datetime, tz_name: str | None = None
 ) -> date | None:
     """Business date of the most recent closed instance of a daily shift."""
-    now_local = to_business_tz(now_utc)
+    now_local = to_business_tz(now_utc, tz_name)
     today = now_local.date()
     for offset in (0, 1):
         candidate = today - timedelta(days=offset)
-        if shift_window_end(candidate, start_at, end_at) <= now_local:
+        if shift_window_end(candidate, start_at, end_at, tz_name) <= now_local:
             return candidate
     return None
 
