@@ -1,13 +1,56 @@
 from collections.abc import Sequence
 from datetime import date, datetime, time, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import DateTime, Float, case, cast, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core.time import get_business_tz
 from app.models.analysis_run import AnalysisRun, PipelineStageEvent
 from app.models.evaluation import KPIScore
 from app.models.selection import CallSelection
+
+
+def latest_runs_subquery():
+    """Latest run (highest attempt, then highest id) per call selection."""
+    ranked = (
+        select(
+            AnalysisRun.id,
+            AnalysisRun.call_selection_id,
+            AnalysisRun.status,
+            AnalysisRun.current_stage_key,
+            AnalysisRun.created_at,
+            AnalysisRun.started_at,
+            AnalysisRun.finished_at,
+            func.row_number()
+            .over(
+                partition_by=AnalysisRun.call_selection_id,
+                order_by=(AnalysisRun.attempt.desc(), AnalysisRun.id.desc()),
+            )
+            .label("rn"),
+        )
+        .subquery()
+    )
+    return select(ranked).where(ranked.c.rn == 1).subquery()
+
+
+def epoch_seconds(column, dialect_name: str):
+    """Unix epoch seconds of a UTC DateTime column (SQLite and PostgreSQL)."""
+    if dialect_name == "sqlite":
+        return func.strftime("%s", column).cast(Float)
+    return func.extract("epoch", column)
+
+
+def epoch_now(now: datetime, dialect_name: str):
+    """Unix epoch seconds of a UTC `now` value (SQLite and PostgreSQL)."""
+    if dialect_name == "sqlite":
+        return func.strftime("%s", now.strftime("%Y-%m-%d %H:%M:%S.%f")).cast(Float)
+    return func.extract("epoch", now)
+
+
+def nonnegative_elapsed(now: datetime, column, dialect_name: str):
+    """Elapsed seconds since `column` (clamped at 0), portable across SQLite/Postgres."""
+    diff = epoch_now(now, dialect_name) - epoch_seconds(column, dialect_name)
+    return case((diff >= 0, diff), else_=0)
 
 
 def _run_detail_options():

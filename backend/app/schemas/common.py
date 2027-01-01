@@ -1,9 +1,12 @@
 """Schemas shared by every endpoint."""
 
 from collections.abc import Sequence
-from typing import Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+if TYPE_CHECKING:
+    from app.models.user import User
 
 T = TypeVar("T")
 
@@ -19,6 +22,28 @@ class ErrorResponse(BaseModel):
     """Standard error shape returned by all exception handlers."""
 
     error: ErrorBody
+
+
+class AgentInfo(BaseModel):
+    """Agent identity used by monitoring and dashboard responses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    employee_code: str
+    full_name: str
+
+    @classmethod
+    def from_identity(cls, user_id: int, full_name: str) -> "AgentInfo":
+        return cls(
+            id=user_id,
+            employee_code=f"EMP-{user_id}",
+            full_name=full_name,
+        )
+
+    @classmethod
+    def from_user(cls, user: "User") -> "AgentInfo":
+        return cls.from_identity(user.id, user.full_name)
 
 
 class Page(BaseModel, Generic[T]):
