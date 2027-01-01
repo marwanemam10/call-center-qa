@@ -10,7 +10,7 @@ from app.schemas.analysis import (
     AnalysisRunStatusLiteral,
     PipelineStageStatusRead,
 )
-from app.schemas.common import COMMON_ERROR_RESPONSES, Page
+from app.schemas.common import COMMON_ERROR_RESPONSES, ApiResponse, Page
 from app.services.analysis_service import AnalysisService
 
 router = APIRouter(
@@ -55,19 +55,19 @@ def list_analysis_runs(
     )
 
 
-@router.get("/{run_id}", response_model=AnalysisRunRead)
+@router.get("/{run_id}", response_model=ApiResponse[AnalysisRunRead])
 def get_analysis_run(
     run_id: int, service: AnalysisService = Depends(get_analysis_service)
 ):
     """Full run with agent result blocks, KPI scores and QC review reference."""
-    return service.get_run(run_id)
+    return ApiResponse(data=service.get_run(run_id))
 
 
 @router.get(
-    "/{run_id}/stages", response_model=list[PipelineStageStatusRead]
+    "/{run_id}/stages", response_model=ApiResponse[list[PipelineStageStatusRead]]
 )
 def get_analysis_run_stages(
     run_id: int, service: AnalysisService = Depends(get_analysis_service)
 ):
     """All code-defined pipeline stages in order; stages with no event are waiting."""
-    return service.get_run_stages(run_id)
+    return ApiResponse(data=service.get_run_stages(run_id))

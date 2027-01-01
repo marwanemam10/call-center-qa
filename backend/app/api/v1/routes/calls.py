@@ -15,7 +15,7 @@ from app.integrations.storage import get_audio_storage
 from app.integrations.storage.base import AudioStorage
 from app.schemas.analysis import AnalysisRunRead
 from app.schemas.call import AnalysisStatusLiteral, AudioUrlResponse, CallCreate, CallRead
-from app.schemas.common import COMMON_ERROR_RESPONSES, Page
+from app.schemas.common import COMMON_ERROR_RESPONSES, ApiResponse, Page
 from app.schemas.transcript import TranscriptRead
 from app.services.analysis_service import AnalysisService
 from app.services.call_service import CallService
@@ -81,7 +81,7 @@ def list_calls(
 
 @router.post(
     "",
-    response_model=CallRead,
+    response_model=ApiResponse[CallRead],
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_service_key)],
 )
@@ -90,40 +90,40 @@ def register_call(
     service: CallService = Depends(get_call_service),
 ):
     """Register a call that already exists in storage. Does NOT trigger analysis."""
-    return service.create_call(payload)
+    return ApiResponse(data=service.create_call(payload))
 
 
-@router.get("/{call_id}", response_model=CallRead, dependencies=[Depends(require_supervisor)])
+@router.get("/{call_id}", response_model=ApiResponse[CallRead], dependencies=[Depends(require_supervisor)])
 def get_call(call_id: int, service: CallService = Depends(get_call_service)):
-    return service.get_call(call_id)
+    return ApiResponse(data=service.get_call(call_id))
 
 
 @router.get(
     "/{call_id}/audio",
-    response_model=AudioUrlResponse,
+    response_model=ApiResponse[AudioUrlResponse],
     dependencies=[Depends(require_supervisor)],
 )
 def get_call_audio_url(
     call_id: int, service: CallService = Depends(get_call_service)
 ):
     """Short-lived signed playback URL for the recording."""
-    return service.get_audio_url(call_id)
+    return ApiResponse(data=service.get_audio_url(call_id))
 
 
 @router.get(
     "/{call_id}/transcript",
-    response_model=TranscriptRead,
+    response_model=ApiResponse[TranscriptRead],
     dependencies=[Depends(require_supervisor)],
 )
 def get_call_transcript(
     call_id: int, service: CallService = Depends(get_call_service)
 ):
-    return service.get_transcript(call_id)
+    return ApiResponse(data=service.get_transcript(call_id))
 
 
 @router.get(
     "/{call_id}/analysis",
-    response_model=AnalysisRunRead,
+    response_model=ApiResponse[AnalysisRunRead],
     dependencies=[Depends(require_supervisor)],
 )
 def get_call_analysis(
@@ -131,4 +131,4 @@ def get_call_analysis(
     service: AnalysisService = Depends(get_analysis_service),
 ):
     """Latest analysis run for this call (same body as GET /analysis-runs/{id})."""
-    return service.get_call_analysis(call_id)
+    return ApiResponse(data=service.get_call_analysis(call_id))

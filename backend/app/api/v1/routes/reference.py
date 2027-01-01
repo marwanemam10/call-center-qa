@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import Pagination, get_db, get_pagination, require_supervisor
-from app.schemas.common import COMMON_ERROR_RESPONSES, Page
+from app.schemas.common import COMMON_ERROR_RESPONSES, ApiResponse, Page
 from app.schemas.reference import KpiRead, ShiftRead, TicketCategoryRead
 from app.services.reference_service import ReferenceService
 
@@ -19,12 +19,12 @@ def get_reference_service(db: Session = Depends(get_db)) -> ReferenceService:
     return ReferenceService(db)
 
 
-@router.get("/ticket-categories", response_model=list[TicketCategoryRead])
+@router.get("/ticket-categories", response_model=ApiResponse[list[TicketCategoryRead]])
 def list_ticket_categories(
     service: ReferenceService = Depends(get_reference_service),
 ):
     """All ticket categories with their subcategories (call types)."""
-    return service.list_ticket_categories()
+    return ApiResponse(data=service.list_ticket_categories())
 
 
 @router.get("/shifts", response_model=Page[ShiftRead])

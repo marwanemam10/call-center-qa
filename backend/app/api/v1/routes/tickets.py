@@ -8,7 +8,7 @@ from app.api.deps import (
     require_service_key,
     require_supervisor,
 )
-from app.schemas.common import COMMON_ERROR_RESPONSES, Page
+from app.schemas.common import COMMON_ERROR_RESPONSES, ApiResponse, Page
 from app.schemas.ticket import ResolutionStatusLiteral, TicketCreate, TicketRead
 from app.services.ticket_service import TicketService
 
@@ -45,7 +45,7 @@ def list_tickets(
 
 @router.post(
     "",
-    response_model=TicketRead,
+    response_model=ApiResponse[TicketRead],
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_service_key)],
 )
@@ -54,12 +54,12 @@ def register_ticket(
     service: TicketService = Depends(get_ticket_service),
 ):
     """Register a ticket (used by the seed CLI and integrations)."""
-    return service.create_ticket(payload)
+    return ApiResponse(data=service.create_ticket(payload))
 
 
-@router.get("/{ticket_id}", response_model=TicketRead, dependencies=[Depends(require_supervisor)])
+@router.get("/{ticket_id}", response_model=ApiResponse[TicketRead], dependencies=[Depends(require_supervisor)])
 def get_ticket(
     ticket_id: int,
     service: TicketService = Depends(get_ticket_service),
 ):
-    return service.get_ticket(ticket_id)
+    return ApiResponse(data=service.get_ticket(ticket_id))

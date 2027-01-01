@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import Pagination, get_db, get_pagination, require_supervisor
-from app.schemas.common import COMMON_ERROR_RESPONSES, Page
+from app.schemas.common import COMMON_ERROR_RESPONSES, ApiResponse, Page
 from app.schemas.user import RoleLiteral, UserRead
 from app.services.user_service import UserService
 
@@ -36,6 +36,6 @@ def list_users(
     )
 
 
-@router.get("/{user_id}", response_model=UserRead)
+@router.get("/{user_id}", response_model=ApiResponse[UserRead])
 def get_user(user_id: int, service: UserService = Depends(get_user_service)):
-    return service.get_user(user_id)
+    return ApiResponse(data=service.get_user(user_id))

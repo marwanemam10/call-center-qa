@@ -87,9 +87,19 @@ def _parse_dt(value: str) -> datetime:
 
 def _assert_error(res, status_code: int, code: str):
     assert res.status_code == status_code, res.text
-    body = res.json()["error"]
-    assert body["code"] == code
-    assert body["request_id"] == res.headers["X-Request-ID"]
+    body = res.json()
+    assert body["success"] is False
+    assert body["data"] is None and body["meta"] is None
+    assert body["error"]["code"] == code
+    assert isinstance(body["error"]["details"], list)
+    assert body["error"]["request_id"] == res.headers["X-Request-ID"]
+
+
+def _data(res):
+    body = res.json()
+    assert body["success"] is True
+    assert body["message"] == "Operation completed successfully"
+    return body["data"]
 
 
 def test_auth_and_supervisor_required(env):
@@ -120,16 +130,18 @@ def test_list_notifications_filter_order_and_pagination(env):
     res = client.get("/api/v1/notifications", headers=headers)
     assert res.status_code == 200, res.text
     data = res.json()
-    assert (data["total"], data["page"], data["page_size"]) == (5, 1, 20)
-    assert [item["id"] for item in data["items"]] == [
+    assert data["success"] is True
+    assert (data["meta"]["totalItems"], data["meta"]["page"], data["meta"]["limit"]) == (5, 1, 20)
+    assert (5 + 20 - 1) // 20 == data["meta"]["totalPages"]
+    assert [item["id"] for item in data["data"]] == [
         n5.id,
         n4.id,
         n3.id,
         n2.id,
         n1.id,
     ]
-    assert all(set(item) == NOTIFICATION_FIELDS for item in data["items"])
-    first = data["items"][0]
+    assert all(set(item) == NOTIFICATION_FIELDS for item in data["data"])
+    first = data["data"][0]
     assert (first["title"], first["type"], first["message"]) == (
         "N5",
         "low_score_call",
@@ -143,19 +155,21 @@ def test_list_notifications_filter_order_and_pagination(env):
     assert _parse_dt(first["created_at"]) == n5.created_at
 
     read_res = client.get("/api/v1/notifications?is_read=true", headers=headers)
-    assert [i["id"] for i in read_res.json()["items"]] == [n4.id, n1.id]
-    assert read_res.json()["total"] == 2
+    assert [i["id"] for i in read_res.json()["data"]] == [n4.id, n1.id]
+    assert read_res.json()["meta"]["totalItems"] == 2
 
     unread_res = client.get("/api/v1/notifications?is_read=false", headers=headers)
-    assert [i["id"] for i in unread_res.json()["items"]] == [n5.id, n3.id, n2.id]
-    assert unread_res.json()["total"] == 3
+    assert [i["id"] for i in unread_res.json()["data"]] == [n5.id, n3.id, n2.id]
+    assert unread_res.json()["meta"]["totalItems"] == 3
 
     page_res = client.get(
         "/api/v1/notifications?page=2&page_size=2", headers=headers
     )
     paged = page_res.json()
-    assert (paged["total"], paged["page"], paged["page_size"]) == (5, 2, 2)
-    assert [i["id"] for i in paged["items"]] == [n3.id, n2.id]
+    assert paged["success"] is True
+    assert (paged["meta"]["totalItems"], paged["meta"]["page"], paged["meta"]["limit"]) == (5, 2, 2)
+    assert paged["meta"]["totalPages"] == 3
+    assert [i["id"] for i in paged["data"]] == [n3.id, n2.id]
 
 
 def test_unread_count_and_mark_read_twice(env):
@@ -174,13 +188,19 @@ def test_unread_count_and_mark_read_twice(env):
 
     assert client.get(
         "/api/v1/notifications/unread-count", headers=headers
-    ).json() == {"unread_count": 1}
+    ).json() == {
+        "success": True,
+        "message": "Operation completed successfully",
+        "data": {"unread_count": 1},
+        "meta": None,
+    }
 
     first = client.post(f"/api/v1/notifications/{n1.id}/read", headers=headers)
     assert first.status_code == 200, first.text
     body = first.json()
-    assert set(body) == NOTIFICATION_FIELDS
-    assert body["id"] == n1.id and body["is_read"] is True
+    assert body["success"] is True and body["meta"] is None
+    assert set(body["data"]) == NOTIFICATION_FIELDS
+    assert body["data"]["id"] == n1.id and body["data"]["is_read"] is True
     db.expire_all()
     saved_read_at = db.get(Notification, n1.id).read_at
     assert saved_read_at is not None
@@ -189,7 +209,7 @@ def test_unread_count_and_mark_read_twice(env):
     )
     assert client.get(
         "/api/v1/notifications/unread-count", headers=headers
-    ).json() == {"unread_count": 0}
+    ).json()["data"] == {"unread_count": 0}
 
     second = client.post(f"/api/v1/notifications/{n1.id}/read", headers=headers)
     assert second.status_code == 200, second.text
@@ -226,7 +246,7 @@ def test_mark_read_other_user_returns_404_and_leaves_row_unchanged(env):
     res = client.post(
         f"/api/v1/notifications/{theirs.id}/read", headers=other_headers
     )
-    assert res.status_code == 200 and res.json()["is_read"] is True
+    assert res.status_code == 200 and res.json()["data"]["is_read"] is True
 
 
 def test_read_all_updates_only_current_user_with_one_bulk_update(env):
@@ -258,15 +278,20 @@ def test_read_all_updates_only_current_user_with_one_bulk_update(env):
         event.remove(engine, "before_cursor_execute", _listener)
 
     assert res.status_code == 200, res.text
-    assert res.json() == {"unread_count": 0}
+    assert res.json() == {
+        "success": True,
+        "message": "Operation completed successfully",
+        "data": {"unread_count": 0},
+        "meta": None,
+    }
     assert len([s for s in statements if s.lstrip().upper().startswith("UPDATE")]) == 1
 
     assert client.get(
         "/api/v1/notifications/unread-count", headers=headers
-    ).json() == {"unread_count": 0}
+    ).json()["data"] == {"unread_count": 0}
     assert client.get(
         "/api/v1/notifications/unread-count", headers=other_headers
-    ).json() == {"unread_count": 2}
+    ).json()["data"] == {"unread_count": 2}
 
     db.expire_all()
     assert all(db.get(Notification, i).is_read is True for i in (own1.id, own2.id))
@@ -285,7 +310,9 @@ def test_pipeline_stages_returns_12_definitions_in_order(env):
     client, db, _, _, headers, _, _ = _setup(env)
     res = client.get("/api/v1/monitoring/pipeline-stages", headers=headers)
     assert res.status_code == 200, res.text
-    stages = res.json()
+    body = res.json()
+    assert body["success"] is True and body["meta"] is None
+    stages = body["data"]
     assert isinstance(stages, list) and len(stages) == 12
     assert all(set(stage) == STAGE_FIELDS for stage in stages)
     assert [stage["order"] for stage in stages] == list(range(1, 13))

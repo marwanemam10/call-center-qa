@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Pagination, get_db, get_pagination, require_supervisor
 from app.models.user import User
-from app.schemas.common import COMMON_ERROR_RESPONSES, Page
+from app.schemas.common import COMMON_ERROR_RESPONSES, ApiResponse, Page
 from app.schemas.notification import NotificationRead, UnreadCountRead
 from app.services.notification_service import NotificationService
 
@@ -31,26 +31,26 @@ def list_notifications(
     )
 
 
-@router.get("/unread-count", response_model=UnreadCountRead)
+@router.get("/unread-count", response_model=ApiResponse[UnreadCountRead])
 def get_unread_count(
     user: User = Depends(require_supervisor),
     service: NotificationService = Depends(get_notification_service),
 ):
-    return service.get_unread_count(user_id=user.id)
+    return ApiResponse(data=service.get_unread_count(user_id=user.id))
 
 
-@router.post("/read-all", response_model=UnreadCountRead)
+@router.post("/read-all", response_model=ApiResponse[UnreadCountRead])
 def mark_all_read(
     user: User = Depends(require_supervisor),
     service: NotificationService = Depends(get_notification_service),
 ):
-    return service.mark_all_read(user_id=user.id)
+    return ApiResponse(data=service.mark_all_read(user_id=user.id))
 
 
-@router.post("/{notification_id}/read", response_model=NotificationRead)
+@router.post("/{notification_id}/read", response_model=ApiResponse[NotificationRead])
 def mark_notification_read(
     notification_id: int,
     user: User = Depends(require_supervisor),
     service: NotificationService = Depends(get_notification_service),
 ):
-    return service.mark_read(notification_id=notification_id, user_id=user.id)
+    return ApiResponse(data=service.mark_read(notification_id=notification_id, user_id=user.id))

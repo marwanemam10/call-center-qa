@@ -52,7 +52,20 @@ LOG_FIELDS = {
 
 def _assert_error(res, status_code: int, code: str):
     assert res.status_code == status_code, res.text
-    assert res.json()["error"]["code"] == code
+    body = res.json()
+    assert body["success"] is False
+    assert body["data"] is None and body["meta"] is None
+    assert body["error"]["code"] == code
+    assert isinstance(body["error"]["details"], list)
+    assert body["error"]["request_id"] == res.headers["X-Request-ID"]
+
+
+def _data(res):
+    body = res.json()
+    assert body["success"] is True
+    assert body["message"] == "Operation completed successfully"
+    assert body["meta"] is None
+    return body["data"]
 
 
 def test_monitoring_auth_and_empty_database(phase2_env):
@@ -64,8 +77,8 @@ def test_monitoring_auth_and_empty_database(phase2_env):
     headers = seed.headers()
     summary = client.get("/api/v1/monitoring/summary", headers=headers)
     assert summary.status_code == 200, summary.text
-    assert set(summary.json()) == SUMMARY_FIELDS
-    assert summary.json() == {
+    assert set(_data(summary)) == SUMMARY_FIELDS
+    assert _data(summary) == {
         "total_in_queue": 0,
         "pending": 0,
         "processing": 0,
@@ -74,9 +87,9 @@ def test_monitoring_auth_and_empty_database(phase2_env):
         "avg_processing_seconds": None,
         "avg_wait_seconds": None,
     }
-    assert client.get("/api/v1/monitoring/active-run", headers=headers).json() is None
-    assert client.get("/api/v1/monitoring/queue", headers=headers).json() == []
-    assert client.get("/api/v1/monitoring/activity-logs", headers=headers).json() == []
+    assert _data(client.get("/api/v1/monitoring/active-run", headers=headers)) is None
+    assert _data(client.get("/api/v1/monitoring/queue", headers=headers)) == []
+    assert _data(client.get("/api/v1/monitoring/activity-logs", headers=headers)) == []
 
 
 def test_monitoring_summary_counts_latest_runs_and_averages(phase2_env):
@@ -103,7 +116,7 @@ def test_monitoring_summary_counts_latest_runs_and_averages(phase2_env):
 
     res = client.get("/api/v1/monitoring/summary", headers=seed.headers())
     assert res.status_code == 200, res.text
-    data = res.json()
+    data = _data(res)
     assert data["total_in_queue"] == 2
     assert (data["pending"], data["processing"]) == (1, 1)
     assert (data["completed"], data["failed"]) == (2, 0)
@@ -136,7 +149,7 @@ def test_monitoring_active_run_oldest_processing_and_progress(phase2_env):
 
     res = client.get("/api/v1/monitoring/active-run", headers=seed.headers())
     assert res.status_code == 200, res.text
-    data = res.json()
+    data = _data(res)
     assert set(data) == ACTIVE_RUN_FIELDS
     assert data["id"] == old.id
     assert data["call"] == {"id": call.id, "call_code": f"CALL-{call.id}"}
@@ -163,7 +176,7 @@ def test_monitoring_queue_oldest_first_and_limit(phase2_env):
     headers = seed.headers()
     res = client.get("/api/v1/monitoring/queue", headers=headers)
     assert res.status_code == 200, res.text
-    data = res.json()
+    data = _data(res)
     assert isinstance(data, list) and len(data) == 3
     assert [item["position"] for item in data] == [1, 2, 3]
     assert [item["call"]["id"] for item in data] == [
@@ -177,8 +190,8 @@ def test_monitoring_queue_oldest_first_and_limit(phase2_env):
 
     limited = client.get("/api/v1/monitoring/queue?limit=2", headers=headers)
     assert limited.status_code == 200
-    assert [item["position"] for item in limited.json()] == [1, 2]
-    assert len(limited.json()) == 2
+    assert [item["position"] for item in _data(limited)] == [1, 2]
+    assert len(_data(limited)) == 2
     assert client.get("/api/v1/monitoring/queue?limit=101", headers=headers).status_code == 422
 
 
@@ -200,7 +213,7 @@ def test_monitoring_activity_logs_order_filter_and_limit(phase2_env):
 
     res = client.get("/api/v1/monitoring/activity-logs", headers=seed.headers())
     assert res.status_code == 200, res.text
-    data = res.json()
+    data = _data(res)
     assert [e["analysis_run_id"] for e in data] == [run2.id, run1.id, run1.id]
     assert [e["message"] for e in data] == ["third", "second", "first"]
     assert all(set(e) == LOG_FIELDS for e in data)
@@ -214,8 +227,8 @@ def test_monitoring_activity_logs_order_filter_and_limit(phase2_env):
         headers=seed.headers(),
     )
     assert filtered.status_code == 200
-    assert [e["analysis_run_id"] for e in filtered.json()] == [run1.id]
-    assert filtered.json()[0]["message"] == "second"  # tie on created_at -> id DESC
+    assert [e["analysis_run_id"] for e in _data(filtered)] == [run1.id]
+    assert _data(filtered)[0]["message"] == "second"  # tie on created_at -> id DESC
     assert client.get(
         "/api/v1/monitoring/activity-logs?limit=101", headers=seed.headers()
     ).status_code == 422
@@ -238,7 +251,7 @@ def test_analysis_run_stages_shows_latest_event_per_stage(phase2_env):
 
     res = client.get(f"/api/v1/analysis-runs/{run.id}/stages", headers=seed.headers())
     assert res.status_code == 200, res.text
-    stages = {s["stage_key"]: s for s in res.json()}
+    stages = {s["stage_key"]: s for s in _data(res)}
     assert len(stages) == 12
     assert stages["compliance"]["status"] == "completed"
     assert stages["compliance"]["message"] == "finished"

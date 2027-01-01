@@ -42,7 +42,7 @@ def _login_headers(client):
     token = client.post(
         "/api/v1/auth/login",
         json={"email": "supervisor@test.com", "password": "sup-secret"},
-    ).json()["access_token"]
+    ).json()["data"]["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -149,11 +149,13 @@ def test_business_timezone_setting_affects_call_business_date_immediately(select
         }
         cairo = client.post("/api/v1/calls", json=payload, headers={"X-API-Key": settings.API_KEY})
         assert cairo.status_code == 201, cairo.text
-        assert cairo.json()["business_date"] == "2026-12-28"
-        assert cairo.json()["shift"]["id"] == 3
+        assert cairo.json()["success"] is True and cairo.json()["meta"] is None
+        assert cairo.json()["data"]["business_date"] == "2026-12-28"
+        assert cairo.json()["data"]["shift"]["id"] == 3
 
-        audio = client.get(f"/api/v1/calls/{cairo.json()['id']}/audio", headers=headers)
+        audio = client.get(f"/api/v1/calls/{cairo.json()['data']['id']}/audio", headers=headers)
         assert audio.status_code == 200
+        assert audio.json()["success"] is True and audio.json()["meta"] is None
         assert storage.expires_in == settings.SUPABASE_SIGNED_URL_EXPIRES == 300
 
         changed = client.put(
@@ -162,12 +164,13 @@ def test_business_timezone_setting_affects_call_business_date_immediately(select
             headers=headers,
         )
         assert changed.status_code == 200
+        assert changed.json()["data"]["business_timezone"] == "Europe/London"
 
         payload["storage_uri"] = "supabase://calls-audio/tz-london.aac"
         london = client.post("/api/v1/calls", json=payload, headers={"X-API-Key": settings.API_KEY})
         assert london.status_code == 201, london.text
-        assert london.json()["business_date"] == "2026-12-27"
-        assert london.json()["shift"]["id"] == 2
+        assert london.json()["data"]["business_date"] == "2026-12-27"
+        assert london.json()["data"]["shift"]["id"] == 2
     finally:
         app.dependency_overrides.pop(get_audio_storage, None)
 
@@ -199,10 +202,10 @@ def test_call_registration_contract_error_codes(selection_env, monkeypatch):
         token = client.post(
             "/api/v1/auth/login",
             json={"email": "supervisor@test.com", "password": "sup-secret"},
-        ).json()["access_token"]
+        ).json()["data"]["access_token"]
         sup_id = client.get(
             "/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}
-        ).json()["id"]
+        ).json()["data"]["id"]
         bad_agent = client.post(
             "/api/v1/calls", json={**base, "agent_id": sup_id}, headers=headers_key
         )

@@ -48,7 +48,20 @@ CALL_READ_FIELDS = {
 
 def _assert_error(res, status_code: int, code: str):
     assert res.status_code == status_code, res.text
-    assert res.json()["error"]["code"] == code
+    body = res.json()
+    assert body["success"] is False
+    assert body["data"] is None and body["meta"] is None
+    assert body["error"]["code"] == code
+    assert isinstance(body["error"]["details"], list)
+    assert body["error"]["request_id"] == res.headers["X-Request-ID"]
+
+
+def _data(res):
+    body = res.json()
+    assert body["success"] is True
+    assert body["message"] == "Operation completed successfully"
+    assert body["meta"] is None
+    return body["data"]
 
 
 def test_dashboard_auth_period_validation_and_empty_database(dashboard_env):
@@ -61,8 +74,8 @@ def test_dashboard_auth_period_validation_and_empty_database(dashboard_env):
     headers = seed.headers()
     summary = client.get("/api/v1/dashboard/summary", headers=headers)
     assert summary.status_code == 200, summary.text
-    assert set(summary.json()) == SUMMARY_FIELDS
-    assert summary.json() == {
+    assert set(_data(summary)) == SUMMARY_FIELDS
+    assert _data(summary) == {
         "total_calls": 0,
         "analyzed_calls": 0,
         "completion_rate": 0.0,
@@ -79,7 +92,7 @@ def test_dashboard_auth_period_validation_and_empty_database(dashboard_env):
             f"/api/v1/dashboard/analysis-trend?period={period}", headers=headers
         )
         assert res.status_code == 200, res.text
-        data = res.json()
+        data = _data(res)
         assert len(data) == expected_buckets
         assert [b["label"] for b in data] == sorted(b["label"] for b in data)
         assert all(set(b) == {"label", "completed", "pending"} for b in data)
@@ -87,12 +100,12 @@ def test_dashboard_auth_period_validation_and_empty_database(dashboard_env):
 
     dist = client.get("/api/v1/dashboard/quality-distribution", headers=headers)
     assert dist.status_code == 200, dist.text
-    assert dist.json() == [
+    assert _data(dist) == [
         {"label": label, "count": 0} for label in QUALITY_LABELS
     ]
 
-    assert client.get("/api/v1/dashboard/employee-ranking", headers=headers).json() == []
-    assert client.get("/api/v1/dashboard/recent-activity", headers=headers).json() == []
+    assert _data(client.get("/api/v1/dashboard/employee-ranking", headers=headers)) == []
+    assert _data(client.get("/api/v1/dashboard/recent-activity", headers=headers)) == []
 
 
 def test_dashboard_summary_current_previous_latest_runs_and_threshold(dashboard_env):
@@ -133,7 +146,7 @@ def test_dashboard_summary_current_previous_latest_runs_and_threshold(dashboard_
 
     res = client.get("/api/v1/dashboard/summary?period=7d", headers=seed.headers())
     assert res.status_code == 200, res.text
-    data = res.json()
+    data = _data(res)
     assert data["total_calls"] == 5
     assert data["analyzed_calls"] == 3
     assert data["completion_rate"] == 60.0
@@ -147,7 +160,7 @@ def test_dashboard_summary_current_previous_latest_runs_and_threshold(dashboard_
     # With period=30d, the 20-day-old run moves into the current window.
     res30 = client.get("/api/v1/dashboard/summary?period=30d", headers=seed.headers())
     assert res30.status_code == 200
-    data30 = res30.json()
+    data30 = _data(res30)
     assert data30["total_calls"] == 8
     assert data30["analyzed_calls"] == 6
     assert data30["low_score_calls"] == 2
@@ -182,7 +195,7 @@ def test_dashboard_analysis_trend_bucket_boundaries_and_empty_buckets(dashboard_
 
     res = client.get("/api/v1/dashboard/analysis-trend?period=7d", headers=seed.headers())
     assert res.status_code == 200, res.text
-    data = res.json()
+    data = _data(res)
     assert len(data) == 7
     assert [b["label"] for b in data] == [
         (start + i * day).date().isoformat() for i in range(7)
@@ -207,11 +220,11 @@ def test_dashboard_analysis_trend_bucket_boundaries_and_empty_buckets(dashboard_
         "/api/v1/dashboard/analysis-trend?period=90d", headers=seed.headers()
     )
     assert trend30.status_code == 200 and trend90.status_code == 200
-    assert len(trend30.json()) == 6
-    assert len(trend90.json()) == 6
-    assert sum(b["completed"] for b in trend30.json()) == 4
-    assert sum(b["completed"] for b in trend90.json()) == 5
-    assert trend90.json()[3]["completed"] == 1  # [now-45d, now-30d)
+    assert len(_data(trend30)) == 6
+    assert len(_data(trend90)) == 6
+    assert sum(b["completed"] for b in _data(trend30)) == 4
+    assert sum(b["completed"] for b in _data(trend90)) == 5
+    assert _data(trend90)[3]["completed"] == 1  # [now-45d, now-30d)
 
 
 def test_dashboard_quality_distribution_bucket_boundaries(dashboard_env):
@@ -238,7 +251,7 @@ def test_dashboard_quality_distribution_bucket_boundaries(dashboard_env):
         "/api/v1/dashboard/quality-distribution?period=7d", headers=seed.headers()
     )
     assert res.status_code == 200, res.text
-    assert res.json() == [
+    assert _data(res) == [
         {"label": "90-100", "count": 3},
         {"label": "80-89", "count": 2},
         {"label": "70-79", "count": 2},
@@ -282,7 +295,7 @@ def test_dashboard_employee_ranking_search_order_limit_and_trend(dashboard_env):
         "/api/v1/dashboard/employee-ranking?period=7d", headers=headers
     )
     assert res.status_code == 200, res.text
-    data = res.json()
+    data = _data(res)
     assert [row["rank"] for row in data] == [1, 2, 3]
     assert [row["agent"]["full_name"] for row in data] == [
         "Alice Smith",
@@ -300,16 +313,16 @@ def test_dashboard_employee_ranking_search_order_limit_and_trend(dashboard_env):
         headers=headers,
     )
     assert asc.status_code == 200
-    assert [row["agent"]["full_name"] for row in asc.json()] == [
+    assert [row["agent"]["full_name"] for row in _data(asc)] == [
         "Carol Lee",
         "Bob Jones",
     ]
-    assert [row["rank"] for row in asc.json()] == [1, 2]
+    assert [row["rank"] for row in _data(asc)] == [1, 2]
 
     desc_limited = client.get(
         "/api/v1/dashboard/employee-ranking?period=7d&limit=2", headers=headers
     )
-    assert [row["agent"]["full_name"] for row in desc_limited.json()] == [
+    assert [row["agent"]["full_name"] for row in _data(desc_limited)] == [
         "Alice Smith",
         "Bob Jones",
     ]
@@ -317,12 +330,12 @@ def test_dashboard_employee_ranking_search_order_limit_and_trend(dashboard_env):
     by_name = client.get(
         "/api/v1/dashboard/employee-ranking?period=7d&search=alice", headers=headers
     )
-    assert [row["agent"]["full_name"] for row in by_name.json()] == ["Alice Smith"]
+    assert [row["agent"]["full_name"] for row in _data(by_name)] == ["Alice Smith"]
     by_code = client.get(
         f"/api/v1/dashboard/employee-ranking?period=7d&search=EMP-{bob.id}",
         headers=headers,
     )
-    assert [row["agent"]["full_name"] for row in by_code.json()] == ["Bob Jones"]
+    assert [row["agent"]["full_name"] for row in _data(by_code)] == ["Bob Jones"]
     assert client.get(
         "/api/v1/dashboard/employee-ranking?order=sideways", headers=headers
     ).status_code == 422
@@ -354,7 +367,7 @@ def test_dashboard_recent_activity_period_started_at_and_not_sampled(dashboard_e
     headers = seed.headers()
     res = client.get("/api/v1/dashboard/recent-activity?period=7d", headers=headers)
     assert res.status_code == 200, res.text
-    data = res.json()
+    data = _data(res)
     assert [row["id"] for row in data] == [
         completed_call.id,
         pending_call.id,
@@ -372,7 +385,7 @@ def test_dashboard_recent_activity_period_started_at_and_not_sampled(dashboard_e
     limited = client.get(
         "/api/v1/dashboard/recent-activity?period=7d&limit=2", headers=headers
     )
-    assert [row["id"] for row in limited.json()] == [
+    assert [row["id"] for row in _data(limited)] == [
         completed_call.id,
         pending_call.id,
     ]
@@ -384,4 +397,4 @@ def test_dashboard_recent_activity_period_started_at_and_not_sampled(dashboard_e
         "/api/v1/dashboard/recent-activity?period=90d", headers=headers
     )
     assert extended.status_code == 200
-    assert [row["id"] for row in extended.json()][-1] == outside_call.id
+    assert [row["id"] for row in _data(extended)][-1] == outside_call.id

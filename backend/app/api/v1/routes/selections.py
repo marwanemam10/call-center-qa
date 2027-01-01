@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import Pagination, get_db, get_pagination, require_supervisor
-from app.schemas.common import COMMON_ERROR_RESPONSES, Page
+from app.schemas.common import COMMON_ERROR_RESPONSES, ApiResponse, Page
 from app.schemas.selection import (
     SelectionRead,
     SelectionRunRead,
@@ -43,11 +43,11 @@ def list_selection_runs(
     )
 
 
-@router.get("/selection-runs/{run_id}", response_model=SelectionRunRead)
+@router.get("/selection-runs/{run_id}", response_model=ApiResponse[SelectionRunRead])
 def get_selection_run(
     run_id: int, service: SelectionService = Depends(get_selection_service)
 ):
-    return service.get_run(run_id)
+    return ApiResponse(data=service.get_run(run_id))
 
 
 @router.get("/selections", response_model=Page[SelectionRead])

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db, require_supervisor
 from app.core.errors import ValidationError
 from app.schemas.auth import LoginRequest, LogoutRequest, MeRead, RefreshRequest, TokenPair
-from app.schemas.common import COMMON_ERROR_RESPONSES
+from app.schemas.common import COMMON_ERROR_RESPONSES, ApiResponse
 from app.services.auth_service import AuthService
 
 router = APIRouter(
@@ -24,7 +24,7 @@ def get_auth_service(db: Session = Depends(get_db)) -> AuthService:
 
 @router.post(
     "/login",
-    response_model=TokenPair,
+    response_model=ApiResponse[TokenPair],
     openapi_extra={
         "requestBody": {
             "required": True,
@@ -109,32 +109,38 @@ async def login(
         ]
         raise ValidationError("Invalid login payload.", details=details) from exc
 
-    return service.login(payload)
+    return ApiResponse(data=service.login(payload))
 
 
-@router.post("/refresh", response_model=TokenPair)
+@router.post("/refresh", response_model=ApiResponse[TokenPair])
 def refresh(
     payload: RefreshRequest,
     service: AuthService = Depends(get_auth_service),
 ):
     """Exchange a refresh token for a new pair; the old refresh token is revoked."""
-    return service.refresh(payload)
+    return ApiResponse(data=service.refresh(payload))
 
 
 @router.post(
     "/logout",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses=COMMON_ERROR_RESPONSES,
+    responses={
+        204: {"description": "No content (documented exception: no success envelope body)."},
+        **COMMON_ERROR_RESPONSES,
+    },
 )
 def logout(
     payload: LogoutRequest | None = Body(default=None),
     user=Depends(require_supervisor),
     service: AuthService = Depends(get_auth_service),
 ):
-    """Revoke the given refresh token if owned by the current user, or all of their tokens."""
+    """Revoke the given refresh token if owned by the current user, or all of their tokens.
+
+    Explicit exception to the /api/v1 success envelope: returns 204 No Content with no response body.
+    """
     service.logout(user, payload.refresh_token if payload is not None else None)
 
 
-@router.get("/me", response_model=MeRead, responses=COMMON_ERROR_RESPONSES)
+@router.get("/me", response_model=ApiResponse[MeRead], responses=COMMON_ERROR_RESPONSES)
 def me(user=Depends(require_supervisor), service: AuthService = Depends(get_auth_service)):
-    return service.me(user)
+    return ApiResponse(data=service.me(user))
