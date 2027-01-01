@@ -144,3 +144,30 @@ def logout(
 @router.get("/me", response_model=ApiResponse[MeRead], responses=COMMON_ERROR_RESPONSES)
 def me(user=Depends(require_supervisor), service: AuthService = Depends(get_auth_service)):
     return ApiResponse(data=service.me(user))
+
+# Swagger UI token endpoint
+@router.post(
+    "/token",
+    response_model=TokenPair,
+    include_in_schema=False,
+)
+async def swagger_token(
+    request: Request,
+    service: AuthService = Depends(get_auth_service),
+):
+    form = parse_qs((await request.body()).decode("utf-8"))
+
+    username = (form.get("username") or [None])[-1]
+    password = (form.get("password") or [None])[-1]
+
+    if not username or not password:
+        raise ValidationError(
+            "username (email) and password are required."
+        )
+
+    payload = LoginRequest(
+        email=username,
+        password=password,
+    )
+
+    return service.login(payload)

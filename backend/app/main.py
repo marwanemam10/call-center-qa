@@ -25,6 +25,9 @@ app = FastAPI(
     title=APP_NAME,
     description="AI-Powered Call Center Quality Assurance System API",
     version=APP_VERSION,
+    swagger_ui_parameters={
+        "persistAuthorization": True,
+    },
 )
 
 register_exception_handlers(app)
