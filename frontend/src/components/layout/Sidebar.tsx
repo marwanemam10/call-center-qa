@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -12,7 +12,7 @@ import {
   ChevronRight,
   X,
 } from 'lucide-react';
-import { useAppData } from '../../context/AppDataContext';
+import { fetchLowScoreSummary } from '../../api/calls';
 import { Logo } from '../common/Logo';
 
 interface SidebarProps {
@@ -32,10 +32,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenSettings,
   onLogout,
 }) => {
-  const { calls } = useAppData();
-  const pendingLowScoreCount = calls.filter(
-    (c) => c.status === 'Completed' && c.score !== null && c.score < 50 && c.reviewStatus !== 'Reviewed'
-  ).length;
+  const [lowScoreCount, setLowScoreCount] = useState(0);
+
+  useEffect(() => {
+    // The badge is a hint only; without it the navigation still works.
+    fetchLowScoreSummary().then(
+      (summary) => setLowScoreCount(summary.total),
+      () => {}
+    );
+  }, []);
 
   const navItems = [
     { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -46,7 +51,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       to: '/low-score-calls',
       label: 'Low Score Calls',
       icon: AlertTriangle,
-      badge: pendingLowScoreCount > 0 ? pendingLowScoreCount : undefined,
+      badge: lowScoreCount > 0 ? lowScoreCount : undefined,
     },
   ];
 

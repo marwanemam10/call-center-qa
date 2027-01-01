@@ -1,20 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Headphones, Search, X, Filter } from 'lucide-react';
+import { Headphones, Search, X, Filter } from 'lucide-react';
 import {
+  buildCallsQuery,
   CALL_STATUS_LABELS,
-  fetchCalls,
   fetchTicketCategories,
+  normalizeCallSearch,
+  TYPING_DELAY_MS,
   type TicketCategory,
 } from '../../api/calls';
-import { ApiError } from '../../api/client';
+import { useCallList } from '../../hooks/useCallList';
 import type { RecordedCall } from '../../types';
 import { AnalysisStatusBadge } from '../../components/common/StatusBadge';
 import { EmptyState } from '../../components/common/EmptyState';
+import { Pagination } from '../../components/common/Pagination';
 import { AudioPlayerModal } from '../../components/audio/AudioPlayerModal';
 import { formatCallDate, formatDuration, getScoreBadgeClasses } from '../../utils/formatters';
-
-const PAGE_SIZE = 20;
-const TYPING_DELAY_MS = 300;
 
 type ScoreRangeFilter = 'all' | '90-100' | '70-89' | '50-69' | 'below-50';
 
@@ -41,73 +41,36 @@ type Filters = typeof NO_FILTERS;
 
 function buildQuery(filters: Filters, page: number): string {
   const range = SCORE_RANGES[filters.scoreRange];
-  const params: Record<string, string | undefined> = {
-    // Ignore a partly typed "CALL-" prefix so the list doesn't go blank mid-typing.
-    search: filters.callId.trim().replace(/^(call-?|cal|ca|c)(?=\d|$)/i, ''),
-    agent: filters.employee.trim(),
-    date_from: filters.dateFrom,
-    date_to: filters.dateTo,
-    category_id: filters.category === 'all' ? undefined : filters.category,
-    analysis_status: filters.status === 'all' ? undefined : filters.status,
-    score_min: range.min,
-    score_max: range.max,
-    page: String(page),
-    page_size: String(PAGE_SIZE),
-  };
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value) query.set(key, value);
-  }
-  return query.toString();
-}
-
-interface CallsResult {
-  request: string;
-  calls: RecordedCall[];
-  total: number;
-  error: string | null;
+  return buildCallsQuery(
+    {
+      search: normalizeCallSearch(filters.callId),
+      agent: filters.employee.trim(),
+      date_from: filters.dateFrom,
+      date_to: filters.dateTo,
+      category_id: filters.category === 'all' ? undefined : filters.category,
+      analysis_status: filters.status === 'all' ? undefined : filters.status,
+      score_min: range.min,
+      score_max: range.max,
+    },
+    page
+  );
 }
 
 export const CallsManagementPage: React.FC = () => {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [page, setPage] = useState(1);
-  const [attempt, setAttempt] = useState(0);
   const [categories, setCategories] = useState<TicketCategory[]>([]);
-  const [result, setResult] = useState<CallsResult | null>(null);
   const [activeCall, setActiveCall] = useState<RecordedCall | null>(null);
 
-  const query = buildQuery(filters, page);
-  const request = `${attempt}:${query}`;
-  const isLoading = result?.request !== request;
-  const isTyping = Boolean(filters.callId || filters.employee);
+  const { calls, total, pageCount, error, hasLoaded, isLoading, retry } = useCallList(
+    buildQuery(filters, page),
+    filters.callId || filters.employee ? TYPING_DELAY_MS : 0
+  );
 
   useEffect(() => {
     // The category filter is optional; without it the page still works.
     fetchTicketCategories().then(setCategories, () => {});
   }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    const timer = setTimeout(
-      () => {
-        fetchCalls(query).then(
-          (loaded) => {
-            if (!cancelled) setResult({ request, ...loaded, error: null });
-          },
-          (err) => {
-            if (cancelled) return;
-            const error = err instanceof ApiError ? err.message : 'Something went wrong.';
-            setResult({ request, calls: [], total: 0, error });
-          }
-        );
-      },
-      isTyping ? TYPING_DELAY_MS : 0
-    );
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, request, isTyping]);
 
   const updateFilters = (changes: Partial<Filters>) => {
     setFilters((current) => ({ ...current, ...changes }));
@@ -118,9 +81,6 @@ export const CallsManagementPage: React.FC = () => {
   const hasActiveFilters = (Object.keys(NO_FILTERS) as (keyof Filters)[]).some(
     (key) => filters[key] !== NO_FILTERS[key]
   );
-  const calls = result?.calls ?? [];
-  const total = result?.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <div className="space-y-5">
@@ -244,7 +204,7 @@ export const CallsManagementPage: React.FC = () => {
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold text-[var(--text-950)]">
-              Recorded Calls{result && !result.error && ` (${total})`}
+              Recorded Calls{hasLoaded && !error && ` (${total})`}
             </h2>
             <p className="text-xs text-[var(--text-500)]">
               Click Listen to open the audio playback console for any call recording.
@@ -252,16 +212,16 @@ export const CallsManagementPage: React.FC = () => {
           </div>
         </div>
 
-        {!result ? (
+        {!hasLoaded ? (
           <p role="status" className="py-12 text-center text-sm text-[var(--text-500)]">
             Loading calls...
           </p>
-        ) : result.error ? (
+        ) : error ? (
           <EmptyState
             title="Could not load calls"
-            description={result.error}
+            description={error}
             actionLabel="Try Again"
-            onAction={() => setAttempt((n) => n + 1)}
+            onAction={retry}
           />
         ) : calls.length === 0 ? (
           hasActiveFilters ? (
@@ -343,29 +303,7 @@ export const CallsManagementPage: React.FC = () => {
           </div>
         )}
 
-        {pageCount > 1 && (
-          <div className="mt-4 flex items-center justify-end gap-2 text-xs text-[var(--text-600)]">
-            <span>
-              Page {page} of {pageCount}
-            </span>
-            <button
-              onClick={() => setPage((p) => p - 1)}
-              disabled={page <= 1}
-              aria-label="Previous page"
-              className="rounded-lg border border-[var(--border-default)] p-1.5 hover:bg-[var(--surface-muted)] disabled:opacity-40"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={() => setPage((p) => p + 1)}
-              disabled={page >= pageCount}
-              aria-label="Next page"
-              className="rounded-lg border border-[var(--border-default)] p-1.5 hover:bg-[var(--surface-muted)] disabled:opacity-40"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        )}
+        <Pagination page={page} pageCount={pageCount} onChange={setPage} />
       </section>
 
       <AudioPlayerModal call={activeCall} onClose={() => setActiveCall(null)} />

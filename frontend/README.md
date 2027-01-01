@@ -2,13 +2,13 @@
 
 An interactive enterprise SaaS frontend demo for an AI-powered Call Quality Monitoring and Analysis Platform, built with **React 18+**, **Vite**, **TypeScript**, **Tailwind CSS**, **Recharts**, **Lucide React**, **date-fns**, and **jsPDF**.
 
-> **Note:** This is a **frontend demonstration** using a centralized mock data layer and simulated AI agent progression. Login and Calls Management use the real backend; the other pages are still mock data.
+> **Note:** This is a **frontend demonstration** using a centralized mock data layer and simulated AI agent progression. Login, Calls Management and Low Score Calls use the real backend; the other pages are still mock data.
 
 ---
 
 ## Backend Connection
 
-Login and Calls Management are connected to the FastAPI backend. Sign in with an active user whose role is `supervisor`; every other page still uses mock data. Recordings play from Supabase Storage through signed URLs.
+Login, Calls Management and Low Score Calls are connected to the FastAPI backend. Sign in with an active user whose role is `supervisor`; every other page still uses mock data. Recordings play from Supabase Storage through signed URLs.
 
 The API is expected at `http://localhost:8000`. To change that, copy `.env.example` to `.env.local` and set `VITE_API_BASE_URL`.
 
@@ -31,13 +31,13 @@ The API is expected at `http://localhost:8000`. To change that, copy `.env.examp
    - Pending Queue table (12 pending calls) and chronological Agent Activity Logs.
 4. **Calls Management (`/calls-management`)**:
    - Dedicated call search and recording playback console (Call ID, Employee Name/ID, Date Range, Category, Analysis Status, Score Range).
-   - Interactive Audio Player modal with play/pause, timeline seek, volume/mute, and playback speed (`1x`, `1.25x`, `1.5x`, `2x`) powered by an in-memory simulated demo audio asset.
+   - Interactive Audio Player modal with play/pause, timeline seek, volume/mute, and playback speed (`1x`, `1.25x`, `1.5x`, `2x`), playing the real recording.
 5. **Reports & Analytics (`/reports`)**:
    - **Monthly Admin Report** & **Weekly Employee Reports** with period and employee filters.
    - Working **Export PDF** button generating a formatted PDF of the currently selected report using `jsPDF` and `jspdf-autotable`.
 6. **Low Score Calls (`/low-score-calls`)**:
-   - Quality control queue strictly displaying calls with a score **below 50%** (calls scoring 50% or higher are excluded).
-   - Inspectable Call + Ticket modal with audio playback, SOP reference, and interactive Review Status updates (`Pending Review`, `Under Review`, `Reviewed`).
+   - Calls scoring below the `qc_score_threshold` setting (50 by default).
+   - Call modal with the recording, ticket details and the agents' findings.
 
 ---
 

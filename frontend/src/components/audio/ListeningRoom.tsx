@@ -2,7 +2,6 @@ import React from 'react';
 import { X } from 'lucide-react';
 import type { RecordedCall } from '../../types';
 import { formatCallDate, formatDuration } from '../../utils/formatters';
-import { DemoPlayer } from './DemoPlayer';
 import { RecordingPlayer } from './RecordingPlayer';
 
 interface ListeningRoomProps {
@@ -48,15 +47,11 @@ export const ListeningRoom: React.FC<ListeningRoomProps> = ({ call, titleId, onC
       </div>
     </div>
     <div className="mt-6">
-      {call.recordingId !== undefined ? (
-        <RecordingPlayer
-          key={call.recordingId}
-          recordingId={call.recordingId}
-          durationSeconds={call.durationSeconds}
-        />
-      ) : (
-        <DemoPlayer key={call.id} callId={call.id} durationSeconds={call.durationSeconds} />
-      )}
+      <RecordingPlayer
+        key={call.recordingId}
+        recordingId={call.recordingId}
+        durationSeconds={call.durationSeconds}
+      />
     </div>
   </div>
 );

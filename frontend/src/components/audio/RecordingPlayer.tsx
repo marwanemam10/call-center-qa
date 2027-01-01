@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { fetchRecording } from '../../api/calls';
 import { ApiError } from '../../api/client';
 import { prepareRecording } from '../../utils/prepareRecording';
-import type { WaveBar } from '../../utils/demoAudio';
 import { AudioPlayer } from './AudioPlayer';
 
 interface RecordingPlayerProps {
@@ -12,7 +11,7 @@ interface RecordingPlayerProps {
 
 interface LoadedRecording {
   url: string;
-  bars: WaveBar[];
+  levels: number[];
   durationSeconds: number;
 }
 
@@ -37,7 +36,7 @@ export const RecordingPlayer: React.FC<RecordingPlayerProps> = ({
         url = URL.createObjectURL(prepared?.playable ?? blob);
         setRecording({
           url,
-          bars: prepared?.bars ?? [],
+          levels: prepared?.levels ?? [],
           durationSeconds: prepared?.durationSeconds ?? durationSeconds,
         });
       } catch (err) {

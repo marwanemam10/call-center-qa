@@ -94,32 +94,72 @@
   background: var(--text-400);
 }
 
-@keyframes splashEnter {
-  0% {
+/* ---------- Splash screen ----------
+   Liquid rises inside the headset for --splash-fill (set by SplashScreen.tsx),
+   then the view pulls back to the whole logo. Lengths are logo SVG units. */
+@keyframes splash-rise {
+  from {
+    transform: translateY(770px);
+  }
+  to {
+    transform: translateY(540px);
+  }
+}
+
+@keyframes splash-drift {
+  to {
+    transform: translateX(-140px);
+  }
+}
+
+@keyframes splash-zoom {
+  from {
+    transform: translate(722.5px, 705px) scale(2.5) translate(-882px, -651px);
+  }
+  to {
+    transform: translate(882px, 651px) scale(1) translate(-882px, -651px);
+  }
+}
+
+@keyframes splash-reveal {
+  from {
     opacity: 0;
-    transform: scale(0.94);
   }
-  100% {
+  to {
     opacity: 1;
-    transform: scale(1);
   }
 }
 
-@keyframes splashProgress {
-  0% {
-    width: 0%;
-  }
-  100% {
-    width: 100%;
-  }
+.splash-rise {
+  animation: splash-rise var(--splash-fill) cubic-bezier(0.4, 0.2, 0.6, 0.8) both;
 }
 
-.splash-enter {
-  animation: splashEnter 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.splash-rise-back {
+  animation-delay: -600ms;
 }
 
-.splash-progress {
-  animation: splashProgress 1.95s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+.splash-drift {
+  animation: splash-drift 2000ms linear infinite;
+}
+
+.splash-drift-back {
+  animation-direction: reverse;
+}
+
+.splash-zoom {
+  animation: splash-zoom 900ms cubic-bezier(0.6, 0, 0.2, 1) var(--splash-fill) both;
+}
+
+.splash-reveal {
+  animation: splash-reveal 700ms ease-out calc(var(--splash-fill) + 200ms) both;
+}
+
+/* The global reduced-motion rule doesn't cancel delays; show the logo at once. */
+@media (prefers-reduced-motion: reduce) {
+  .splash-zoom,
+  .splash-reveal {
+    animation-delay: 0s;
+  }
 }
 
 /* ---------- Landing page motion ----------
@@ -434,7 +474,6 @@ main .rounded-2xl.border {
   --room-line: #56222a;
   --room-muted: #cdb3b6;
   --lane-agent: #f2f2f2;
-  --lane-customer: #b9b98f;
   background: #340a0e;
   color: #f2f2f2;
 }
