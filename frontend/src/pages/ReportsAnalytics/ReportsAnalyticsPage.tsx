@@ -519,7 +519,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
                   {activeWeeklyReport.employeeName} ({activeWeeklyReport.employeeId})
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--text-600)]">
-                  {activeWeeklyReport.department} • {activeWeeklyReport.weekLabel}
+                  {activeWeeklyReport.weekLabel}
                 </p>
               </div>
               <span className="rounded-xl bg-[var(--primary-50)] px-3 py-1.5 text-xs font-semibold text-[var(--primary-700)]">

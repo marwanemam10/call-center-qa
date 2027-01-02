@@ -130,7 +130,6 @@ export interface WeeklyEmployeeReport {
   id: string;
   employeeId: string;
   employeeName: string;
-  department: string;
   weekLabel: string; // e.g., "2026-W50 (Dec 07 - Dec 13)"
   weekStart: string;
   evaluatedCalls: number;

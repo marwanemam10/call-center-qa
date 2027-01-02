@@ -138,10 +138,9 @@ export function exportWeeklyEmployeePdf(report: WeeklyEmployeeReport): void {
   doc.setTextColor(25, 24, 27);
   autoTable(doc, {
     startY: y,
-    head: [['Department', 'Evaluated Calls', 'Weekly Avg Score', 'Prior Week', 'Trend']],
+    head: [['Evaluated Calls', 'Weekly Avg Score', 'Prior Week', 'Trend']],
     body: [
       [
-        report.department,
         String(report.evaluatedCalls),
         `${report.averageScore}%`,
         `${report.previousWeekScore}%`,
