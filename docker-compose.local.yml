@@ -1,0 +1,48 @@
+# Local testing with a throwaway PostgreSQL, so the shared database is never touched:
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+x-local-env: &local-env
+  ENVIRONMENT: development
+  APP_ENV: development
+  DATABASE_URL: postgresql+psycopg://raqeeb:raqeeb@postgres:5432/raqeeb
+
+services:
+  api:
+    environment: *local-env
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  worker:
+    environment: *local-env
+
+  # The migrations cannot build an empty database yet (see deploy/README.md),
+  # so here the tables come from the models and are marked as up to date.
+  migrate:
+    environment: *local-env
+    command:
+      - sh
+      - -c
+      - >-
+        python -c "import app.models; from app.db.base import Base; from app.db.session import engine;
+        Base.metadata.create_all(engine)" && alembic stamp head
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  caddy:
+    ports: !override
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: raqeeb
+      POSTGRES_PASSWORD: raqeeb
+      POSTGRES_DB: raqeeb
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U raqeeb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres-data:
