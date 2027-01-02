@@ -310,6 +310,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
                       tickLine={false}
                     />
                     <Tooltip
+                      cursor={false}
                       contentStyle={{
                         backgroundColor: 'var(--surface-elevated)',
                         borderColor: 'var(--border-default)',
