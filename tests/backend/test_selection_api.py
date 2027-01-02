@@ -2,7 +2,7 @@ def _supervisor_headers(client):
     token = client.post(
         "/api/v1/auth/login",
         json={"email": "supervisor@test.com", "password": "sup-secret"},
-    ).json()["access_token"]
+    ).json()["data"]["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -30,8 +30,8 @@ def test_list_selection_runs_supports_shift_and_business_date_filters(selection_
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["total"] == 2
-    assert {item["business_date"] for item in payload["items"]} == {
+    assert payload["meta"]["totalItems"] == 2
+    assert {item["business_date"] for item in payload["data"]} == {
         str(SELECTION_DAY_1),
         str(SELECTION_DAY_2),
     }
@@ -41,8 +41,8 @@ def test_list_selection_runs_supports_shift_and_business_date_filters(selection_
         headers=headers,
     )
     assert filtered.status_code == 200
-    assert filtered.json()["total"] == 1
-    assert filtered.json()["items"][0]["business_date"] == str(SELECTION_DAY_2)
+    assert filtered.json()["meta"]["totalItems"] == 1
+    assert filtered.json()["data"][0]["business_date"] == str(SELECTION_DAY_2)
 
 
 def test_list_selection_runs_supports_date_range_and_status_filters(selection_env):
@@ -60,8 +60,8 @@ def test_list_selection_runs_supports_date_range_and_status_filters(selection_en
         headers=headers,
     )
     assert response.status_code == 200
-    assert response.json()["total"] == 1
-    assert response.json()["items"][0]["business_date"] == str(SELECTION_DAY_2)
+    assert response.json()["meta"]["totalItems"] == 1
+    assert response.json()["data"][0]["business_date"] == str(SELECTION_DAY_2)
 
 
 def test_list_selection_runs_rejects_unknown_status(selection_env):
@@ -89,10 +89,10 @@ def test_list_selections_returns_nested_call_and_agent_data(selection_env):
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["total"] == 2
-    assert len(payload["items"]) == 2
+    assert payload["meta"]["totalItems"] == 2
+    assert len(payload["data"]) == 2
 
-    first = payload["items"][0]
+    first = payload["data"][0]
     assert first["selection_run_id"] == run.id
     assert first["call_id"] in {1, 2}
     assert first["call"]["id"] == first["call_id"]
@@ -110,8 +110,8 @@ def test_list_selections_unknown_selection_run_returns_empty_page(selection_env)
     )
 
     assert response.status_code == 200
-    assert response.json()["total"] == 0
-    assert response.json()["items"] == []
+    assert response.json()["meta"]["totalItems"] == 0
+    assert response.json()["data"] == []
 
 
 def test_get_selection_run_returns_404_for_unknown_id(selection_env):

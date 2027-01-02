@@ -1,6 +1,12 @@
-"""Exception handlers: every error leaves the API in the same shape.
+"""Exception handlers: every API error leaves in the same envelope.
 
-    {"error": {"code": "...", "message": "...", "details": ...}}
+    {
+      "success": false,
+      "message": "...",
+      "data": null,
+      "meta": null,
+      "error": {"code": "...", "details": [...], "request_id": "..."}
+    }
 """
 
 import logging
@@ -39,17 +45,34 @@ def _error_response(
     headers: dict[str, str] | None = None,
     extra: dict[str, Any] | None = None,
 ) -> JSONResponse:
+    """Build the /api/v1 error envelope.
+
+    `extra` is a legacy escape hatch used only by the excluded /health/ready 503
+    probe, which keeps its original top-level `checks` field.
+    """
     request_id = get_request_id(request)
-    content: dict[str, Any] = {
-        "error": {
-            "code": code,
-            "message": message,
-            "details": jsonable_encoder(normalize_details(details)),
-            "request_id": request_id,
+    if extra is not None:
+        content: dict[str, Any] = {
+            "error": {
+                "code": code,
+                "message": message,
+                "details": jsonable_encoder(normalize_details(details)),
+                "request_id": request_id,
+            }
         }
-    }
-    if extra:
         content.update(extra)
+    else:
+        content = {
+            "success": False,
+            "message": message,
+            "data": None,
+            "meta": None,
+            "error": {
+                "code": code,
+                "details": jsonable_encoder(normalize_details(details)),
+                "request_id": request_id,
+            },
+        }
     response = JSONResponse(
         status_code=status_code,
         content=content,

@@ -27,7 +27,7 @@ def _login(client: TestClient, email="supervisor@test.com", password="sup-secret
 
 
 def _auth_headers(client: TestClient) -> dict[str, str]:
-    token = _login(client).json()["access_token"]
+    token = _login(client).json()["data"]["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
 
@@ -86,7 +86,7 @@ def test_refresh_rejects_inactive_or_non_supervisor_user(env):
     client, supervisor, agent = env
     db = _db_from_client(client)
 
-    pair = _login(client).json()
+    pair = _login(client).json()["data"]
     supervisor.is_active = False
     db.commit()
     _assert_error(
@@ -103,7 +103,7 @@ def test_refresh_rejects_inactive_or_non_supervisor_user(env):
     db.commit()
     demoted_pair = client.post(
         "/api/v1/auth/login", json={"email": agent.email, "password": "agent-secret"}
-    ).json()
+    ).json()["data"]
     agent.role = "agent"
     db.commit()
     _assert_error(
@@ -129,9 +129,9 @@ def test_logout_optional_token_and_ownership(env):
     db.add(other)
     db.commit()
 
-    first = _login(client).json()
-    second = _login(client).json()
-    other_pair = _login(client, email=other.email, password="other-secret").json()
+    first = _login(client).json()["data"]
+    second = _login(client).json()["data"]
+    other_pair = _login(client, email=other.email, password="other-secret").json()["data"]
     headers = {"Authorization": f"Bearer {first['access_token']}"}
 
     # Foreign refresh token -> 403, and the other user's token stays usable.
@@ -149,7 +149,7 @@ def test_logout_optional_token_and_ownership(env):
         json={"refresh_token": other_pair["refresh_token"]},
     )
     assert rotated_other.status_code == 200
-    other_pair = rotated_other.json()
+    other_pair = rotated_other.json()["data"]
 
     # Unknown token -> 401.
     _assert_error(
@@ -186,8 +186,8 @@ def test_logout_optional_token_and_ownership(env):
     )
 
     # No body / {} / null revokes all remaining tokens of the current user only.
-    third = _login(client).json()
-    fourth = _login(client).json()
+    third = _login(client).json()["data"]
+    fourth = _login(client).json()["data"]
     assert (
         client.post("/api/v1/auth/logout", headers=headers).status_code == 204
     )
@@ -206,7 +206,7 @@ def test_logout_optional_token_and_ownership(env):
         == 200
     )
 
-    fifth = _login(client).json()
+    fifth = _login(client).json()["data"]
     assert (
         client.post(
             "/api/v1/auth/logout", json={}, headers=headers
@@ -258,7 +258,7 @@ def test_literal_role_resolution_status_and_analysis_status(env, selection_env):
     )
 
     # Valid literal values work.
-    assert client.get("/api/v1/users?role=supervisor", headers=headers).json()["total"] == 1
+    assert client.get("/api/v1/users?role=supervisor", headers=headers).json()["meta"]["totalItems"] == 1
     assert client.get("/api/v1/tickets?resolution_status=resolved", headers=headers).status_code == 200
     assert client.get("/api/v1/calls?analysis_status=not_sampled", headers=headers).status_code == 200
     assert supervisor.id != agent.id
@@ -297,28 +297,28 @@ def test_filter_range_validation(selection_env):
 def test_search_users_and_calls_by_name_or_employee_code(selection_env):
     client, _, agent = selection_env
     headers = _auth_headers(client)
-    supervisor_id = client.get("/api/v1/auth/me", headers=headers).json()["id"]
+    supervisor_id = client.get("/api/v1/auth/me", headers=headers).json()["data"]["id"]
 
     by_code = client.get(f"/api/v1/users?search=EMP-{agent.id}", headers=headers)
     assert by_code.status_code == 200
-    assert by_code.json()["total"] == 1
-    assert by_code.json()["items"][0]["id"] == agent.id
+    assert by_code.json()["meta"]["totalItems"] == 1
+    assert by_code.json()["data"][0]["id"] == agent.id
 
     sup_code = client.get(f"/api/v1/users?search=EMP-{supervisor_id}", headers=headers)
-    assert sup_code.json()["total"] == 1
-    assert sup_code.json()["items"][0]["id"] == supervisor_id
+    assert sup_code.json()["meta"]["totalItems"] == 1
+    assert sup_code.json()["data"][0]["id"] == supervisor_id
 
-    assert client.get("/api/v1/users?search=EMP-99999", headers=headers).json()["total"] == 0
-    assert client.get("/api/v1/users?search=Agent", headers=headers).json()["total"] == 1
+    assert client.get("/api/v1/users?search=EMP-99999", headers=headers).json()["meta"]["totalItems"] == 0
+    assert client.get("/api/v1/users?search=Agent", headers=headers).json()["meta"]["totalItems"] == 1
 
     by_agent_code = client.get(f"/api/v1/calls?agent=EMP-{agent.id}", headers=headers)
     assert by_agent_code.status_code == 200
-    assert by_agent_code.json()["total"] == 3
+    assert by_agent_code.json()["meta"]["totalItems"] == 3
 
     by_agent_name = client.get("/api/v1/calls?agent=Agent", headers=headers)
-    assert by_agent_name.json()["total"] == 3
+    assert by_agent_name.json()["meta"]["totalItems"] == 3
 
-    assert client.get("/api/v1/calls?agent=EMP-99999", headers=headers).json()["total"] == 0
+    assert client.get("/api/v1/calls?agent=EMP-99999", headers=headers).json()["meta"]["totalItems"] == 0
 
 
 def test_reference_schemas_include_kpi_fields_and_subcategory_is_active(env):
@@ -360,29 +360,19 @@ def test_reference_schemas_include_kpi_fields_and_subcategory_is_active(env):
     headers = _auth_headers(client)
     kpis = client.get("/api/v1/kpis", headers=headers)
     assert kpis.status_code == 200
-    kpi_data = kpis.json()
-
-    assert kpi_data["total"] == 2
-    assert len(kpi_data["items"]) == 2
-    assert kpi_data["page"] == 1
-    assert kpi_data["page_size"] == 20
-    for item in kpi_data["items"]:
+    body = kpis.json()
+    assert body["success"] is True and body["meta"]["totalItems"] == 2
+    assert len(body["data"]) == 2
+    for item in body["data"]:
         assert set(item) == {"id", "name", "weight", "is_active"}
         assert isinstance(item["is_active"], bool)
         assert isinstance(item["weight"], (int, float))
 
     only_active = client.get("/api/v1/kpis?is_active=true", headers=headers)
-
-    assert only_active.status_code == 200
-
-    active_data = only_active.json()
-
-    assert active_data["total"] == 1
-    assert len(active_data["items"]) == 1
-    assert [k["id"] for k in active_data["items"]] == [1]
+    assert [k["id"] for k in only_active.json()["data"]] == [1]
 
     categories = client.get("/api/v1/ticket-categories", headers=headers)
     assert categories.status_code == 200
-    subs = categories.json()[0]["subcategories"]
+    subs = categories.json()["data"][0]["subcategories"]
     assert {s["id"]: s["is_active"] for s in subs} == {1: True, 2: False}
     assert all(isinstance(s["is_active"], bool) for s in subs)

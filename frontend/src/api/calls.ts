@@ -1,5 +1,5 @@
 import type { LowScoreReviewStatus, RecordedCall, RecordedCallStatus } from '../types';
-import { ApiError, apiRequest } from './client';
+import { ApiError, apiPageRequest, apiRequest } from './client';
 
 export const PAGE_SIZE = 20;
 export const TYPING_DELAY_MS = 300;
@@ -15,13 +15,6 @@ interface CallResponse {
   duration_seconds: number;
   analysis_status: ApiAnalysisStatus;
   total_score: number | null;
-}
-
-interface PageResponse<T> {
-  items: T[];
-  total: number;
-  page: number;
-  page_size: number;
 }
 
 interface AudioUrlResponse {
@@ -76,8 +69,8 @@ export function normalizeCallSearch(text: string): string {
 
 /** `query` comes from buildCallsQuery. */
 export async function fetchCalls(query: string): Promise<{ calls: RecordedCall[]; total: number }> {
-  const page = await apiRequest<PageResponse<CallResponse>>(`/calls?${query}`);
-  return { calls: page.items.map(toRecordedCall), total: page.total };
+  const page = await apiPageRequest<CallResponse>(`/calls?${query}`);
+  return { calls: page.items.map(toRecordedCall), total: page.meta.totalItems };
 }
 
 export function fetchTicketCategories(): Promise<TicketCategory[]> {

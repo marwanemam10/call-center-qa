@@ -12,39 +12,52 @@ def test_login_and_me(env):
     assert res.status_code == 200
     assert res.headers.get("X-Request-ID")
     pair = res.json()
-    assert pair["token_type"] == "bearer"
-    assert pair["access_token"] and pair["refresh_token"]
+    assert pair["success"] is True
+    assert pair["message"] == "Operation completed successfully"
+    assert pair["meta"] is None
+    assert pair["data"]["token_type"] == "bearer"
+    assert pair["data"]["access_token"] and pair["data"]["refresh_token"]
 
     me = client.get(
-        "/api/v1/auth/me", headers={"Authorization": f"Bearer {pair['access_token']}"}
+        "/api/v1/auth/me", headers={"Authorization": f"Bearer {pair['data']['access_token']}"}
     )
     assert me.status_code == 200
     assert me.json() == {
-        "id": supervisor.id,
-        "full_name": supervisor.full_name,
-        "email": supervisor.email,
-        "role": "supervisor",
+        "success": True,
+        "message": "Operation completed successfully",
+        "data": {
+            "id": supervisor.id,
+            "full_name": supervisor.full_name,
+            "email": supervisor.email,
+            "role": "supervisor",
+        },
+        "meta": None,
     }
-    assert "employee_code" not in me.json()
+    assert "employee_code" not in me.json()["data"]
 
 
 def test_login_bad_credentials_uses_error_contract(env):
     client, _, _ = env
     res = _login(client, password="wrong")
     assert res.status_code == 401
-    body = res.json()["error"]
-    assert body["code"] == "UNAUTHORIZED"
-    assert body["request_id"] == res.headers["X-Request-ID"]
+    body = res.json()
+    assert body["success"] is False
+    assert body["data"] is None and body["meta"] is None
+    assert body["message"] == "Invalid email or password."
+    assert body["error"]["code"] == "UNAUTHORIZED"
+    assert body["error"]["details"] == []
+    assert body["error"]["request_id"] == res.headers["X-Request-ID"]
+    assert res.headers.get("WWW-Authenticate") == "Bearer"
 
 
 def test_refresh_rotates_and_revokes_old_token(env):
     client, _, _ = env
-    first = _login(client).json()
+    first = _login(client).json()["data"]
     second = client.post(
         "/api/v1/auth/refresh", json={"refresh_token": first["refresh_token"]}
     )
     assert second.status_code == 200
-    assert second.json()["refresh_token"] != first["refresh_token"]
+    assert second.json()["data"]["refresh_token"] != first["refresh_token"]
 
     reused = client.post(
         "/api/v1/auth/refresh", json={"refresh_token": first["refresh_token"]}
@@ -55,7 +68,7 @@ def test_refresh_rotates_and_revokes_old_token(env):
 
 def test_logout_revokes_refresh_token(env):
     client, _, _ = env
-    pair = _login(client).json()
+    pair = _login(client).json()["data"]
     headers = {"Authorization": f"Bearer {pair['access_token']}"}
 
     res = client.post(
@@ -91,24 +104,24 @@ def test_agent_cannot_use_supervisor_routes(env):
 
 def test_users_list_filters_and_detail(env):
     client, supervisor, agent = env
-    token = _login(client).json()["access_token"]
+    token = _login(client).json()["data"]["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     all_users = client.get("/api/v1/users", headers=headers)
     assert all_users.status_code == 200
     data = all_users.json()
-    assert data["total"] == 2
-    assert len(data["items"]) == 2
-    assert "employee_code" not in data["items"][0]
+    assert data["meta"]["totalItems"] == 2
+    assert len(data["data"]) == 2
+    assert "employee_code" not in data["data"][0]
 
     agents = client.get("/api/v1/users?role=agent&search=Agent", headers=headers)
     assert agents.status_code == 200
-    assert agents.json()["total"] == 1
-    assert agents.json()["items"][0]["id"] == agent.id
+    assert agents.json()["meta"]["totalItems"] == 1
+    assert agents.json()["data"][0]["id"] == agent.id
 
     one = client.get(f"/api/v1/users/{supervisor.id}", headers=headers)
     assert one.status_code == 200
-    assert one.json()["email"] == supervisor.email
+    assert one.json()["data"]["email"] == supervisor.email
 
     missing = client.get("/api/v1/users/999999", headers=headers)
     assert missing.status_code == 404
@@ -117,15 +130,20 @@ def test_users_list_filters_and_detail(env):
 
 def test_settings_defaults_update_and_validation(env):
     client, _, _ = env
-    token = _login(client).json()["access_token"]
+    token = _login(client).json()["data"]["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     current = client.get("/api/v1/settings", headers=headers)
     assert current.status_code == 200
     assert current.json() == {
-        "qc_score_threshold": 50.0,
-        "business_timezone": "Africa/Cairo",
-        "week_start_day": "sunday",
+        "success": True,
+        "message": "Operation completed successfully",
+        "data": {
+            "qc_score_threshold": 50.0,
+            "business_timezone": "Africa/Cairo",
+            "week_start_day": "sunday",
+        },
+        "meta": None,
     }
 
     updated = client.put(
@@ -134,7 +152,7 @@ def test_settings_defaults_update_and_validation(env):
         headers=headers,
     )
     assert updated.status_code == 200
-    assert updated.json()["qc_score_threshold"] == 45.0
+    assert updated.json()["data"]["qc_score_threshold"] == 45.0
 
     assert (
         client.put(
@@ -149,7 +167,7 @@ def test_settings_defaults_update_and_validation(env):
             "/api/v1/settings/week_start_day",
             json={"value": "Monday"},
             headers=headers,
-        ).json()["week_start_day"]
+        ).json()["data"]["week_start_day"]
         == "monday"
     )
 
@@ -198,17 +216,18 @@ def test_oauth2_password_form_login_authorizes_protected_routes(env):
     )
     assert res.status_code == 200
     body = res.json()
-    assert body["token_type"] == "bearer"
-    assert body["access_token"]
+    assert body["success"] is True
+    assert body["data"]["token_type"] == "bearer"
+    assert body["data"]["access_token"]
 
-    headers = {"Authorization": f"Bearer {body['access_token']}"}
+    headers = {"Authorization": f"Bearer {body['data']['access_token']}"}
     users = client.get("/api/v1/users", headers=headers)
     assert users.status_code == 200
-    assert users.json()["total"] == 2
+    assert users.json()["meta"]["totalItems"] == 2
 
     me = client.get("/api/v1/auth/me", headers=headers)
     assert me.status_code == 200
-    assert me.json()["email"] == supervisor.email
+    assert me.json()["data"]["email"] == supervisor.email
 
     missing = client.post(
         "/api/v1/auth/login",
@@ -230,5 +249,11 @@ def test_404_error_shape(env):
     client, _, _ = env
     res = client.get("/api/v1/no-such-endpoint")
     assert res.status_code == 404
-    assert res.json()["error"]["code"] == "NOT_FOUND"
-    assert res.json()["error"]["request_id"] == res.headers["X-Request-ID"]
+    body = res.json()
+    assert body["success"] is False
+    assert body["message"] == "Not Found"
+    assert body["data"] is None and body["meta"] is None
+    assert body["error"]["code"] == "NOT_FOUND"
+    assert body["error"]["details"] == []
+    assert body["error"]["request_id"] == res.headers["X-Request-ID"]
+    assert res.headers.get("X-Request-ID")

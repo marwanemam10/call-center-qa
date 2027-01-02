@@ -169,6 +169,19 @@ class CallRepository:
         )
         return items, total
 
+    def list_recent_by_started_at(
+        self, start: datetime, end: datetime, limit: int
+    ) -> Sequence[Call]:
+        """Calls started in [start, end), newest first (sampled and not sampled)."""
+        stmt = (
+            select(Call)
+            .options(*_call_options())
+            .where(Call.started_at >= start, Call.started_at < end)
+            .order_by(Call.started_at.desc(), Call.id.desc())
+            .limit(limit)
+        )
+        return self.db.scalars(stmt).unique().all()
+
     def get_analysis_context(
         self, call_ids: Sequence[int]
     ) -> dict[int, tuple[CallSelection | None, AnalysisRun | None]]:

@@ -9,14 +9,14 @@ def test_list_shifts_returns_time_strings(env):
     token = client.post(
         "/api/v1/auth/login",
         json={"email": "supervisor@test.com", "password": "sup-secret"},
-    ).json()["access_token"]
+    ).json()["data"]["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     res = client.get("/api/v1/shifts", headers=headers)
     assert res.status_code == 200
     data = res.json()
-    assert data["total"] == 3
-    assert data["items"][0] == {
+    assert data["meta"]["totalItems"] == 3
+    assert data["data"][0] == {
         "id": 1,
         "name": "Shift 1",
         "start_at": "08:00:00",
