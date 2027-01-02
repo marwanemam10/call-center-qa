@@ -508,3 +508,177 @@ def test_needs_review_triggers(tmp_path: Path) -> None:
     assert "agent_input.needs_review=True" in joined
     assert "ASR low confidence" in joined
     assert "multi-speaker segment detected" in joined
+
+
+def test_provider_error_returns_cannot_evaluate_fallback(tmp_path: Path) -> None:
+    class FailingLLMClient:
+        model_name = "failing-llm"
+
+        def generate_json(self, system_prompt: str, user_prompt: str, *, temperature: float = 0.0) -> str:
+            raise RuntimeError("Gemini HTTP 503")
+
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    res = run_agent1(agent_input, llm_client=FailingLLMClient(), log_dir=tmp_path)
+
+    assert res.eval_status == "cannot_evaluate"
+    assert any("LLM provider error" in r for r in res.review_reasons)
+    fact_items = [i for i in res.items if i.group == "fact"]
+    assert fact_items
+    assert all(i.status == "cannot_evaluate" for i in fact_items)
+
+
+def test_env_llm_client_retries_429_then_succeeds(tmp_path: Path, monkeypatch) -> None:
+    import httpx
+    from ai.SOP_Compliance_RAG_Agent.sop_compliance.agent import EnvLLMClient, _gemini_response_schema
+
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    items = _baseline_llm_items(agent_input)
+    payload_text = json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)
+
+    attempts = {"n": 0}
+    captured_payloads: list[dict[str, Any]] = []
+
+    def fake_post(url: str, *, headers: dict[str, str], json: dict[str, Any], timeout: float):
+        attempts["n"] += 1
+        captured_payloads.append(json)
+        req = httpx.Request("POST", url)
+        if attempts["n"] == 1:
+            return httpx.Response(429, request=req)
+        return httpx.Response(
+            200,
+            request=req,
+            json={"candidates": [{"content": {"parts": [{"text": payload_text}]}}]},
+        )
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr("ai.SOP_Compliance_RAG_Agent.sop_compliance.agent.httpx.post", fake_post)
+
+    client = EnvLLMClient(provider="gemini", max_retries=3, backoff_base_s=0.0)
+    res = run_agent1(agent_input, llm_client=client, log_dir=tmp_path)
+
+    assert attempts["n"] == 2
+    assert res.eval_status == "evaluated"
+    assert "responseSchema" in captured_payloads[0]["generationConfig"]
+    assert captured_payloads[0]["generationConfig"]["responseSchema"] == _gemini_response_schema()
+
+
+def test_stated_incorrectly_fabricated_quote_downgraded(tmp_path: Path) -> None:
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    items = _baseline_llm_items(
+        agent_input,
+        {
+            "LI-F03": {
+                "status": "stated_incorrectly",
+                "evidence": [
+                    {
+                        "turn_index": 4,
+                        "speaker_role": "employee",
+                        "quote": "جملة مختلقة غير موجودة إطلاقاً في المكالمة",
+                    }
+                ],
+                "reason_ar": "ادعى الموظف معلومة خطأ.",
+                "confidence": 0.9,
+            }
+        },
+    )
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    by_id = {i.item_id: i for i in res.items}
+    assert by_id["LI-F03"].status == "cannot_evaluate"
+    assert res.eval_status == "needs_review"
+    assert any("Evidence verification failed for LI-F03" in r for r in res.review_reasons)
+
+
+def test_invalid_extra_facts_are_dropped(tmp_path: Path) -> None:
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    items = _baseline_llm_items(agent_input)
+    extra_facts = [
+        {
+            "item_id": "FAKE-99",
+            "kb_key": "CARD_LOST_STOLEN",
+            "status": "stated_correctly",
+            "evidence": [{"turn_index": 0, "speaker_role": "employee", "quote": "مساء الخير بنك رقيب"}],
+            "reason_ar": "حقيقة مختلقة",
+            "confidence": 0.9,
+        },
+        {
+            "item_id": "LI-F01",
+            "kb_key": "LOAN_INSTALLMENT",
+            "status": "stated_correctly",
+            "evidence": [{"turn_index": 0, "speaker_role": "employee", "quote": "مساء الخير بنك رقيب"}],
+            "reason_ar": "نفس الفئة",
+            "confidence": 0.9,
+        },
+    ]
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": extra_facts}, ensure_ascii=False)])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    assert res.extra_facts == []
+    assert res.eval_status == "needs_review"
+    assert any("Dropped extra_fact FAKE-99" in r for r in res.review_reasons)
+    assert any("Dropped extra_fact LI-F01" in r for r in res.review_reasons)
+
+
+def test_low_confidence_critical_decision_flags_review(tmp_path: Path) -> None:
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    items = _baseline_llm_items(
+        agent_input,
+        {
+            "G-VERIFY": {
+                "status": "missed",
+                "evidence": [],
+                "reason_ar": "غير متأكد",
+                "confidence": 0.45,
+            }
+        },
+    )
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    assert res.eval_status == "needs_review"
+    assert any("Low confidence" in r and "G-VERIFY" in r for r in res.review_reasons)
+
+
+def test_call_id_and_employee_id_carried_to_compliance_result(tmp_path: Path) -> None:
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    agent_input.call.call_id = "aud-777"
+    agent_input.call.employee_id = "emp-42"
+    items = _baseline_llm_items(agent_input)
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    assert res.call_id == "aud-777"
+    assert res.employee_id == "emp-42"
+
+
+def test_statuses_identical_to_semantic_search_statuses() -> None:
+    from typing import get_args
+    from ai.SOP_Compliance_RAG_Agent.semantic_search.statuses import ALLOWED_STATUSES
+    from ai.SOP_Compliance_RAG_Agent.sop_compliance.schemas import (
+        ALLOWED_GROUP_STATUSES,
+        FactStatus,
+        ForbiddenStatus,
+        StepStatus,
+    )
+
+    assert ALLOWED_GROUP_STATUSES["step"] == set(ALLOWED_STATUSES["step"])
+    assert ALLOWED_GROUP_STATUSES["fact"] == set(ALLOWED_STATUSES["fact"])
+    assert ALLOWED_GROUP_STATUSES["forbidden"] == set(ALLOWED_STATUSES["forbidden"])
+    assert set(get_args(StepStatus)) == set(ALLOWED_STATUSES["step"])
+    assert set(get_args(FactStatus)) == set(ALLOWED_STATUSES["fact"])
+    assert set(get_args(ForbiddenStatus)) == set(ALLOWED_STATUSES["forbidden"])
+
+
+def test_unwritable_log_dir_warns_without_crashing(tmp_path: Path) -> None:
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", _loan_turns())
+    items = _baseline_llm_items(agent_input)
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+
+    # A regular file path passed as log_dir causes mkdir/open to fail with OSError
+    blocker_file = tmp_path / "not_a_dir"
+    blocker_file.write_text("x", encoding="utf-8")
+
+    with pytest.warns(RuntimeWarning, match="Failed to write Agent 1 run log"):
+        res = run_agent1(agent_input, llm_client=fake, log_dir=blocker_file)
+    assert res.eval_status == "evaluated"

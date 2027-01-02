@@ -12,15 +12,18 @@ Evaluates employee adherence to bank SOP checklists from diarized call transcrip
 
 ## Configuration (`.env`)
 
-Set your LLM provider and key in the repo-root `.env` (never commit secrets):
+Set your LLM provider, key, and optional Agent 1 settings in the repo-root `.env` (never commit secrets):
 
 ```env
 RAQEEB_LLM_PROVIDER=gemini
-RAQEEB_LLM_MODEL=gemini-3.5-flash-lite
+RAQEEB_LLM_MODEL=gemini-2.5-flash-lite
 GEMINI_API_KEY=your_key_here
+RAQEEB_AGENT1_MIN_CONFIDENCE=0.6
+RAQEEB_AGENT1_LOG_DIR=ai/SOP_Compliance_RAG_Agent/sop_compliance/logs
 ```
 
 Supported `RAQEEB_LLM_PROVIDER` values: `gemini`, `openai`, `deepinfra`.
+`RAQEEB_AGENT1_LOG_DIR` defaults to `ai/SOP_Compliance_RAG_Agent/sop_compliance/logs` (git-ignored, contains full transcripts/outputs).
 
 ## Usage
 
@@ -28,9 +31,13 @@ Supported `RAQEEB_LLM_PROVIDER` values: `gemini`, `openai`, `deepinfra`.
 from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import prepare_agent_input
 from ai.SOP_Compliance_RAG_Agent.sop_compliance import run_agent1
 
-agent_input = prepare_agent_input("ai/SOP_Compliance_RAG_Agent/demo/samples/call-1.json")
+agent_input = prepare_agent_input(
+    "ai/SOP_Compliance_RAG_Agent/demo/samples/call-1.json",
+    category="Loans",
+    subcategory="Loan Installment",
+)
 result = run_agent1(agent_input)
-print(result.eval_status, result.review_reasons)
+print(result.call_id, result.employee_id, result.eval_status, result.review_reasons)
 ```
 
 ## Running Offline Tests

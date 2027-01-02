@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import difflib
 import functools
+import os
 import re
 from pathlib import Path
 from typing import Any
@@ -192,8 +193,32 @@ def _validate_evidence_list(
     return (len(errors) == 0), errors
 
 
-def verify_evidence(result: ComplianceResult, agent_input: AgentInput) -> list[str]:
-    """Verify all cited evidence quotes; downgrade invalid done/violated items."""
+@functools.lru_cache(maxsize=4)
+def _load_kb_facts_category_map(kb_path_str: str) -> dict[str, str]:
+    """Load verified fact_id -> category_id mapping from raqeeb_kb.yaml."""
+    path = Path(kb_path_str)
+    if not path.exists():
+        return {}
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    mapping: dict[str, str] = {}
+    for cat in data.get("categories", []):
+        cat_id = str(cat.get("category_id", ""))
+        for fact in cat.get("facts", []):
+            if fact.get("status") != "verified":
+                continue
+            fid = str(fact.get("id", ""))
+            if fid and cat_id:
+                mapping[fid] = cat_id
+    return mapping
+
+
+def verify_evidence(
+    result: ComplianceResult,
+    agent_input: AgentInput,
+    *,
+    kb_path: Path | None = None,
+) -> list[str]:
+    """Verify all cited evidence quotes; downgrade invalid items and drop invalid extra_facts."""
     turn_map = {t.turn_index: t for t in agent_input.call.turns}
     checklist_map = {c.item_id: c for c in agent_input.checklist}
     reasons: list[str] = []
@@ -202,7 +227,11 @@ def verify_evidence(result: ComplianceResult, agent_input: AgentInput) -> list[s
         c_item = checklist_map.get(item.item_id)
         is_fixed_na = bool(c_item and c_item.fixed_status == "not_applicable")
 
-        if item.status in ("done", "violated") and not item.evidence and not is_fixed_na:
+        if (
+            item.status in ("done", "violated", "stated_correctly", "stated_incorrectly")
+            and not item.evidence
+            and not is_fixed_na
+        ):
             item.status = "cannot_evaluate"
             reasons.append(
                 f"Evidence verification failed for {item.item_id}: missing quote for {item.status}"
@@ -215,7 +244,7 @@ def verify_evidence(result: ComplianceResult, agent_input: AgentInput) -> list[s
                 reasons.append(
                     f"Evidence verification failed for {item.item_id}: {'; '.join(errs)}"
                 )
-                if item.status in ("done", "violated"):
+                if item.status in ("done", "violated", "stated_correctly", "stated_incorrectly"):
                     item.status = "cannot_evaluate"
 
         for sub in item.sub_items:
@@ -236,15 +265,30 @@ def verify_evidence(result: ComplianceResult, agent_input: AgentInput) -> list[s
                     if sub.status == "done":
                         sub.status = "cannot_evaluate"
 
+    kb_file = kb_path or _DEFAULT_KB_PATH
+    kb_facts_map = _load_kb_facts_category_map(str(kb_file))
+    kept_extra_facts: list[ExtraFactResult] = []
     for ef in result.extra_facts:
-        if ef.evidence:
-            ok, errs = _validate_evidence_list(
-                ef.evidence, turn_map, allow_customer=False
+        actual_cat = kb_facts_map.get(ef.item_id)
+        if actual_cat is None:
+            reasons.append(f"Dropped extra_fact {ef.item_id}: unknown KB fact id")
+            continue
+        if actual_cat == agent_input.kb_key:
+            reasons.append(
+                f"Dropped extra_fact {ef.item_id}: belongs to active category {agent_input.kb_key}"
             )
-            if not ok:
-                reasons.append(
-                    f"Evidence verification failed for extra_fact {ef.item_id}: {'; '.join(errs)}"
-                )
+            continue
+        if not ef.evidence:
+            reasons.append(f"Dropped extra_fact {ef.item_id}: missing verified employee quote")
+            continue
+        ok, errs = _validate_evidence_list(ef.evidence, turn_map, allow_customer=False)
+        if not ok:
+            reasons.append(
+                f"Dropped extra_fact {ef.item_id}: {'; '.join(errs)}"
+            )
+            continue
+        kept_extra_facts.append(ef)
+    result.extra_facts = kept_extra_facts
 
     return reasons
 
@@ -590,8 +634,8 @@ def verify_and_finalize(
     """Run all deterministic guardrails and compute call-level eval_status & review_reasons."""
     review_reasons = list(result.review_reasons)
 
-    # 1. Evidence quote verification
-    ev_reasons = verify_evidence(result, agent_input)
+    # 1. Evidence quote verification (including extra_facts KB + quote validation)
+    ev_reasons = verify_evidence(result, agent_input, kb_path=kb_path)
     review_reasons.extend(ev_reasons)
 
     # 2. Fact number comparison
@@ -621,17 +665,31 @@ def verify_and_finalize(
         if msg not in review_reasons and f"Pipeline warning: {w}" not in review_reasons:
             review_reasons.append(msg)
 
-    # Critical items with cannot_evaluate or failed evidence
+    # Critical items with cannot_evaluate or low-confidence decisions
+    try:
+        min_conf = float(os.getenv("RAQEEB_AGENT1_MIN_CONFIDENCE", "0.6"))
+    except ValueError:
+        min_conf = 0.6
+
     checklist_map = {c.item_id: c for c in agent_input.checklist}
     cannot_eval_count = 0
     for item in result.items:
+        c_item = checklist_map.get(item.item_id)
+        sev = item.severity or (c_item.severity if c_item else None)
         if item.status == "cannot_evaluate":
             cannot_eval_count += 1
-            c_item = checklist_map.get(item.item_id)
-            if (item.severity or (c_item and c_item.severity)) == "critical":
+            if sev == "critical":
                 review_reasons.append(
                     f"Critical item {item.item_id} has status 'cannot_evaluate'"
                 )
+        elif (
+            sev == "critical"
+            and item.status in ("done", "missed", "violated", "stated_incorrectly")
+            and item.confidence < min_conf
+        ):
+            review_reasons.append(
+                f"Low confidence ({item.confidence:.2f} < {min_conf:.2f}) on critical item {item.item_id} ({item.status})"
+            )
 
     total_items = len(result.items)
     if total_items > 0 and (cannot_eval_count >= 3 or (cannot_eval_count / total_items) > 0.30):
