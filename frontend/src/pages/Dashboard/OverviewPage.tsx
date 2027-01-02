@@ -119,16 +119,15 @@ export const OverviewPage: React.FC = () => {
   const distributionData = useMemo(() => {
     const completed = calls.filter((c) => c.status === 'Completed' && c.score !== null);
     const ranges = [
-      { name: '90–100%', min: 90, max: 100, color: 'url(#qdGrad0)' },
-      { name: '80–89%', min: 80, max: 89, color: 'url(#qdGrad1)' },
-      { name: '70–79%', min: 70, max: 79, color: 'url(#qdGrad2)' },
-      { name: '50–69%', min: 50, max: 69, color: 'url(#qdGrad3)' },
-      { name: 'Below 50%', min: 0, max: 49, color: 'url(#qdGrad4)' },
+      { name: '90–100%', min: 90, max: 100 },
+      { name: '80–89%', min: 80, max: 89 },
+      { name: '70–79%', min: 70, max: 79 },
+      { name: '50–69%', min: 50, max: 69 },
+      { name: 'Below 50%', min: 0, max: 49 },
     ];
     return ranges.map((r) => ({
       name: r.name,
       count: completed.filter((c) => (c.score ?? 0) >= r.min && (c.score ?? 0) <= r.max).length,
-      color: r.color,
     }));
   }, [calls]);
 
@@ -348,28 +347,6 @@ export const OverviewPage: React.FC = () => {
                 layout="vertical"
                 margin={{ top: 5, right: 16, left: 10, bottom: 5 }}
               >
-                <defs>
-                  <linearGradient id="qdGrad0" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor={chart.tiers.excellent[0]} />
-                    <stop offset="100%" stopColor={chart.tiers.excellent[1]} />
-                  </linearGradient>
-                  <linearGradient id="qdGrad1" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor={chart.tiers.good[0]} />
-                    <stop offset="100%" stopColor={chart.tiers.good[1]} />
-                  </linearGradient>
-                  <linearGradient id="qdGrad2" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor={chart.tiers.fair[0]} />
-                    <stop offset="100%" stopColor={chart.tiers.fair[1]} />
-                  </linearGradient>
-                  <linearGradient id="qdGrad3" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor={chart.tiers.attention[0]} />
-                    <stop offset="100%" stopColor={chart.tiers.attention[1]} />
-                  </linearGradient>
-                  <linearGradient id="qdGrad4" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor={chart.tiers.low[0]} />
-                    <stop offset="100%" stopColor={chart.tiers.low[1]} />
-                  </linearGradient>
-                </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" horizontal={false} />
                 <XAxis
                   type="number"
@@ -387,6 +364,8 @@ export const OverviewPage: React.FC = () => {
                   tickLine={false}
                 />
                 <Tooltip
+                  cursor={false}
+                  itemStyle={{ color: 'var(--text-900)' }}
                   contentStyle={{
                     backgroundColor: 'var(--surface-elevated)',
                     borderColor: 'var(--border-default)',
@@ -396,8 +375,8 @@ export const OverviewPage: React.FC = () => {
                   }}
                 />
                 <Bar dataKey="count" name="Calls" radius={[0, 6, 6, 0]} barSize={22}>
-                  {distributionData.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
+                  {distributionData.map((entry, tier) => (
+                    <Cell key={entry.name} fill={chart.scoreTiers[tier]} />
                   ))}
                 </Bar>
               </BarChart>
