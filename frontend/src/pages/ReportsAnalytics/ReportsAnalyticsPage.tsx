@@ -143,7 +143,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
             </button>
             <button
               onClick={handleExportPdf}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent-500)] px-4 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[var(--accent-600)]"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--cta-bg)] px-4 py-2 text-xs font-semibold text-[var(--cta-fg)] shadow-sm transition-colors hover:bg-[var(--cta-hover)]"
             >
               <FileDown className="h-4 w-4" />
               Export PDF
@@ -519,7 +519,7 @@ export const ReportsAnalyticsPage: React.FC = () => {
                   {activeWeeklyReport.employeeName} ({activeWeeklyReport.employeeId})
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--text-600)]">
-                  {activeWeeklyReport.department} • {activeWeeklyReport.weekLabel}
+                  {activeWeeklyReport.weekLabel}
                 </p>
               </div>
               <span className="rounded-xl bg-[var(--primary-50)] px-3 py-1.5 text-xs font-semibold text-[var(--primary-700)]">

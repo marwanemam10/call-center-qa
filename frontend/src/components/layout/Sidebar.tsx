@@ -63,26 +63,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="app-sidebar flex h-full flex-col justify-between bg-[var(--surface-chrome)] border-r border-[var(--border-subtle)]">
         {/* Top Logo */}
         <div>
-          <div
-            className={`flex h-16 items-center border-b border-[var(--border-subtle)] px-4 ${
-              isCompact ? 'justify-center' : 'justify-between'
-            }`}
-          >
+          <div className="relative flex h-16 items-center justify-center border-b border-[var(--border-subtle)] px-4">
             {isCompact ? (
               <HeadsetMark className="h-8 w-8 shrink-0 text-white" />
             ) : (
-              <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
-                <Logo variant="light" className="h-12 w-auto shrink-0" />
-                <span className="min-w-0 text-[11px] font-medium leading-tight text-[var(--text-500)]">
-                  Call Quality Ops
-                </span>
-              </div>
+              <Logo variant="light" className="h-12 w-auto shrink-0" />
             )}
 
             {isMobile && (
               <button
                 onClick={onCloseMobile}
-                className="rounded-lg p-1.5 text-[var(--text-500)] hover:bg-[var(--surface-muted)]"
+                className="absolute right-4 rounded-lg p-1.5 text-[var(--text-500)] hover:bg-[var(--surface-muted)]"
                 aria-label="Close navigation menu"
               >
                 <X className="h-5 w-5" />
@@ -91,7 +82,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {!isMobile && !isCompact && (
               <button
                 onClick={onToggleCollapse}
-                className="ml-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-500)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-900)]"
+                className="absolute right-4 flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-500)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-900)]"
                 aria-label="Collapse sidebar"
                 title="Collapse sidebar"
               >
@@ -147,7 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                             isActive
-                              ? 'bg-[#340A0E] text-[#f2f2f2]'
+                              ? 'bg-[var(--danger-fg)] text-[#070b1a]'
                               : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
                           }`}
                         >

@@ -8,7 +8,7 @@ export function exportMonthlyReportPdf(report: MonthlyReport): void {
   const pageWidth = doc.internal.pageSize.getWidth();
 
   // Header bar
-  doc.setFillColor(52, 10, 14); // Burgundy #340A0E (brand primary)
+  doc.setFillColor(14, 20, 48); // Night blue #0E1430 (brand primary)
   doc.rect(0, 0, pageWidth, 82, 'F');
 
   doc.setTextColor(255, 255, 255);
@@ -40,7 +40,7 @@ export function exportMonthlyReportPdf(report: MonthlyReport): void {
       ],
     ],
     theme: 'grid',
-    headStyles: { fillColor: [52, 10, 14], textColor: 255, fontSize: 9 },
+    headStyles: { fillColor: [14, 20, 48], textColor: 255, fontSize: 9 },
     bodyStyles: { fontSize: 10, fontStyle: 'bold' },
     margin: { left: 40, right: 40 },
   });
@@ -56,7 +56,7 @@ export function exportMonthlyReportPdf(report: MonthlyReport): void {
     head: [['Score Range', 'Call Count', 'Share (%)']],
     body: report.scoreDistribution.map((d) => [d.bucket, String(d.count), `${d.percentage}%`]),
     theme: 'striped',
-    headStyles: { fillColor: [52, 10, 14], textColor: 255, fontSize: 9 },
+    headStyles: { fillColor: [14, 20, 48], textColor: 255, fontSize: 9 },
     bodyStyles: { fontSize: 9 },
     margin: { left: 40, right: 40 },
   });
@@ -77,7 +77,7 @@ export function exportMonthlyReportPdf(report: MonthlyReport): void {
       `${e.averageScore}%`,
     ]),
     theme: 'striped',
-    headStyles: { fillColor: [52, 10, 14], textColor: 255, fontSize: 9 },
+    headStyles: { fillColor: [14, 20, 48], textColor: 255, fontSize: 9 },
     bodyStyles: { fontSize: 9 },
     margin: { left: 40, right: 40 },
   });
@@ -93,7 +93,7 @@ export function exportMonthlyReportPdf(report: MonthlyReport): void {
     head: [['Issue', 'Occurrences', 'Impact']],
     body: report.recurringQualityIssues.map((i) => [i.issue, String(i.occurrences), i.impact]),
     theme: 'striped',
-    headStyles: { fillColor: [52, 10, 14], textColor: 255, fontSize: 9 },
+    headStyles: { fillColor: [14, 20, 48], textColor: 255, fontSize: 9 },
     bodyStyles: { fontSize: 9 },
     margin: { left: 40, right: 40 },
   });
@@ -118,7 +118,7 @@ export function exportWeeklyEmployeePdf(report: WeeklyEmployeeReport): void {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
-  doc.setFillColor(52, 10, 14);
+  doc.setFillColor(14, 20, 48);
   doc.rect(0, 0, pageWidth, 82, 'F');
 
   doc.setTextColor(255, 255, 255);
@@ -138,10 +138,9 @@ export function exportWeeklyEmployeePdf(report: WeeklyEmployeeReport): void {
   doc.setTextColor(25, 24, 27);
   autoTable(doc, {
     startY: y,
-    head: [['Department', 'Evaluated Calls', 'Weekly Avg Score', 'Prior Week', 'Trend']],
+    head: [['Evaluated Calls', 'Weekly Avg Score', 'Prior Week', 'Trend']],
     body: [
       [
-        report.department,
         String(report.evaluatedCalls),
         `${report.averageScore}%`,
         `${report.previousWeekScore}%`,
@@ -149,7 +148,7 @@ export function exportWeeklyEmployeePdf(report: WeeklyEmployeeReport): void {
       ],
     ],
     theme: 'grid',
-    headStyles: { fillColor: [52, 10, 14], textColor: 255, fontSize: 9 },
+    headStyles: { fillColor: [14, 20, 48], textColor: 255, fontSize: 9 },
     bodyStyles: { fontSize: 9, fontStyle: 'bold' },
     margin: { left: 40, right: 40 },
   });
@@ -195,7 +194,7 @@ export function exportWeeklyEmployeePdf(report: WeeklyEmployeeReport): void {
       f.note,
     ]),
     theme: 'striped',
-    headStyles: { fillColor: [52, 10, 14], textColor: 255, fontSize: 9 },
+    headStyles: { fillColor: [14, 20, 48], textColor: 255, fontSize: 9 },
     bodyStyles: { fontSize: 8.5 },
     margin: { left: 40, right: 40 },
   });

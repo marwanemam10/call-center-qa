@@ -16,8 +16,8 @@
     <rect x="100" y="156" width="36" height="22" rx="11" fill="#ffffff"/>
     <!-- Olive speech bubble with checkmark -->
     <g transform="translate(178, 22)">
-      <path d="M 34 0 C 52.8 0 68 14.3 68 32 C 68 49.7 52.8 64 34 64 C 28.4 64 23.1 62.7 18.4 60.5 L 4 68 L 9.8 53.6 C 3.7 47.9 0 40.3 0 32 C 0 14.3 15.2 0 34 0 Z" fill="#81815d"/>
-      <path d="M 20 33 L 30 43 L 49 23" fill="none" stroke="#020c45" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 34 0 C 52.8 0 68 14.3 68 32 C 68 49.7 52.8 64 34 64 C 28.4 64 23.1 62.7 18.4 60.5 L 4 68 L 9.8 53.6 C 3.7 47.9 0 40.3 0 32 C 0 14.3 15.2 0 34 0 Z" fill="#5ce1e6"/>
+      <path d="M 20 33 L 30 43 L 49 23" fill="none" stroke="#070b1a" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
   </g>
 

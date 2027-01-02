@@ -28,7 +28,7 @@ function getStageStatusStyles(status: WorkflowStageStatus) {
     case 'Currently Running':
       return {
         border: 'border-[var(--info-solid)] bg-[var(--info-bg)] ring-2 ring-[var(--info-solid)]/20',
-        badge: 'bg-[#020c45] text-white',
+        badge: 'bg-[var(--primary-500)] text-white',
         dot: 'bg-[var(--info-border)] animate-pulse',
       };
     case 'Failed':
@@ -345,7 +345,7 @@ export const AgentsMonitoringPage: React.FC = () => {
                   <h2 className="text-base font-semibold text-[var(--text-950)]">
                     Live Call Tracking — {stats.activeCall.id}
                   </h2>
-                  <span className="rounded-full bg-[#020c45] px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                  <span className="rounded-full bg-[var(--primary-500)] px-2.5 py-0.5 text-[11px] font-semibold text-white">
                     Processing
                   </span>
                 </div>

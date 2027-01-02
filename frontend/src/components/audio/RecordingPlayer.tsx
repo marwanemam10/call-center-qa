@@ -61,7 +61,7 @@ export const RecordingPlayer: React.FC<RecordingPlayerProps> = ({
             setError(null);
             setAttempt((n) => n + 1);
           }}
-          className="rounded-lg bg-[#f2f2f2] px-3 py-1.5 text-xs font-semibold text-[#340a0e] hover:bg-white"
+          className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#070b1a] hover:bg-[#e3e7f5]"
         >
           Try again
         </button>
