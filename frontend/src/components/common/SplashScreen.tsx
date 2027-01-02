@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useState } from 'react';
+import { Headset } from './Headset';
 import { markSplashActive, markSplashDone } from '../../utils/splashSignal';
 
 /** Total time on screen before fading out. Change this to make the splash longer or shorter. */
@@ -9,19 +10,6 @@ const FADE_MS = 480;
 
 /** Wave surface at y=0 with a deep body below; one wavelength is 140 units. */
 const WAVE_PATH = `M640 0q35 -18 70 0${'t70 0'.repeat(9)}V400H640Z`;
-
-/** The headset from raqeeb-logo-light.svg, in the logo's own coordinates. */
-const Headset: React.FC<{ color: string }> = ({ color }) => (
-  <g transform="translate(778 560)" fill="none" stroke={color} strokeLinecap="round">
-    <path d="M32 95V82C32 42 64 12 104 12S176 42 176 82V95" strokeWidth="18" />
-    <path d="M177 132C177 156 156 168 128 168" strokeWidth="12" />
-    <g fill={color} stroke="none">
-      <rect x="14" y="78" width="34" height="58" rx="16" />
-      <rect x="160" y="78" width="34" height="58" rx="16" />
-      <rect x="100" y="156" width="36" height="22" rx="11" />
-    </g>
-  </g>
-);
 
 interface SplashScreenProps {
   onComplete?: () => void;

@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { fetchLowScoreSummary } from '../../api/calls';
+import { HeadsetMark } from '../common/Headset';
 import { Logo } from '../common/Logo';
 
 interface SidebarProps {
@@ -67,16 +68,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
               isCompact ? 'justify-center' : 'justify-between'
             }`}
           >
-            <div className="flex items-center gap-2.5 overflow-hidden">
-              <Logo variant="light" className={`shrink-0 ${isCompact ? 'h-9 w-9' : 'h-12 w-auto'}`} />
-              {!isCompact && (
-                <span className="min-w-0 truncate text-[11px] font-medium leading-tight text-[var(--text-500)]">
+            {isCompact ? (
+              <HeadsetMark className="h-8 w-8 shrink-0 text-white" />
+            ) : (
+              <div className="flex min-w-0 items-center gap-2.5 overflow-hidden">
+                <Logo variant="light" className="h-12 w-auto shrink-0" />
+                <span className="min-w-0 text-[11px] font-medium leading-tight text-[var(--text-500)]">
                   Call Quality Ops
                 </span>
-              )}
-            </div>
+              </div>
+            )}
 
-            {isMobile ? (
+            {isMobile && (
               <button
                 onClick={onCloseMobile}
                 className="rounded-lg p-1.5 text-[var(--text-500)] hover:bg-[var(--surface-muted)]"
@@ -84,12 +87,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
               >
                 <X className="h-5 w-5" />
               </button>
-            ) : (
+            )}
+            {!isMobile && !isCompact && (
               <button
                 onClick={onToggleCollapse}
-                className={`hidden lg:flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-500)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-900)] ${
-                  isCompact ? 'hidden' : ''
-                }`}
+                className="ml-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-500)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-900)]"
                 aria-label="Collapse sidebar"
                 title="Collapse sidebar"
               >
@@ -98,11 +100,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </div>
 
-          {isCompact && !isMobile && (
-            <div className="flex justify-center pt-2">
+          {isCompact && (
+            <div className="flex justify-center pt-3">
               <button
                 onClick={onToggleCollapse}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-500)] hover:bg-[var(--surface-muted)] hover:text-[var(--text-900)]"
+                className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-500)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--text-900)]"
                 aria-label="Expand sidebar"
                 title="Expand sidebar"
               >
