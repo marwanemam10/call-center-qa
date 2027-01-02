@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+﻿from fastapi import APIRouter
 
 from app.api.v1.routes import (
     analysis,
@@ -7,6 +7,7 @@ from app.api.v1.routes import (
     dashboard,
     monitoring,
     notifications,
+    qc,
     reference,
     selections,
     settings,
@@ -24,6 +25,7 @@ api_router.include_router(tickets.router)
 api_router.include_router(calls.router)
 api_router.include_router(selections.router)
 api_router.include_router(analysis.router)
+api_router.include_router(qc.router)
 api_router.include_router(notifications.router)
 api_router.include_router(monitoring.router)
 api_router.include_router(dashboard.router)
