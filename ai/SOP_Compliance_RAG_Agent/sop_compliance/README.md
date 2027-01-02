@@ -16,7 +16,7 @@ Set your LLM provider, key, and optional Agent 1 settings in the repo-root `.env
 
 ```env
 RAQEEB_LLM_PROVIDER=gemini
-RAQEEB_LLM_MODEL=gemini-2.5-flash-lite
+RAQEEB_LLM_MODEL=gemini-3.5-flash-lite
 GEMINI_API_KEY=your_key_here
 RAQEEB_AGENT1_MIN_CONFIDENCE=0.6
 RAQEEB_AGENT1_LOG_DIR=ai/SOP_Compliance_RAG_Agent/sop_compliance/logs

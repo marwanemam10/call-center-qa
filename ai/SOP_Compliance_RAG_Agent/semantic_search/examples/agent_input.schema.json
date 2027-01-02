@@ -100,6 +100,9 @@
         "provided_category": {
           "anyOf": [
             {
+              "type": "integer"
+            },
+            {
               "type": "string"
             },
             {
@@ -705,6 +708,13 @@
       "default": false,
       "title": "Needs Review",
       "type": "boolean"
+    },
+    "review_reasons": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Review Reasons",
+      "type": "array"
     },
     "warnings": {
       "items": {

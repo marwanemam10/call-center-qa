@@ -27,12 +27,12 @@ def _make_index(tmp_path: Path, **cfg_kwargs) -> tuple[KBIndex, RAGConfig]:
 def test_resolution_order_explicit_args(tmp_path: Path):
     index, cfg = _make_index(tmp_path)
 
-    # 1. Explicit kb_key wins over subcategory_id/subcategory
+    # 1. Consistent kb_key and subcategory_id
     res1 = prepare_agent_input(
         CALL_1_PATH,
         category="Loans",
         kb_key="LOAN_INSTALLMENT",
-        subcategory_id=2,
+        subcategory_id=4,
         index=index,
         config=cfg,
     )
@@ -40,12 +40,18 @@ def test_resolution_order_explicit_args(tmp_path: Path):
     assert res1.kb_key == "LOAN_INSTALLMENT"
     assert res1.category_source == "ticket_kb_key"
 
-    # 2. Explicit subcategory_id
+    # 2. Explicit subcategory_id (call-1.ticket.json also resolves to LOAN_INSTALLMENT)
     res2 = prepare_agent_input(
-        CALL_1_PATH, category="Loans", subcategory_id=1, index=index, config=cfg
+        CALL_1_PATH, category="Loans", subcategory_id=4, index=index, config=cfg
     )
     assert res2.kb_key == "LOAN_INSTALLMENT"
     assert res2.category_source == "ticket_subcategory"
+
+    # 3. Category by numeric category_id
+    res_cat_id = prepare_agent_input(
+        CALL_1_PATH, category=1, subcategory_id=4, index=index, config=cfg
+    )
+    assert res_cat_id.kb_key == "LOAN_INSTALLMENT"
 
     # 3. Explicit subcategory name (Arabic/alias)
     res3 = prepare_agent_input(
@@ -62,7 +68,7 @@ def test_resolution_from_sibling_ticket_json(tmp_path: Path):
     call_copy.write_text(CALL_1_PATH.read_text(encoding="utf-8"), encoding="utf-8")
     ticket_copy = tmp_path / "sample.ticket.json"
     ticket_copy.write_text(
-        json.dumps({"category": "Loans", "subcategory_id": 1}), encoding="utf-8"
+        json.dumps({"category": "Loans", "subcategory_id": 4}), encoding="utf-8"
     )
 
     res = prepare_agent_input(call_copy, index=index, config=cfg)
@@ -171,7 +177,8 @@ def test_conflict_top_k_and_informational_warnings(tmp_path: Path):
     assert res_inside.category_check is not None
     assert res_inside.category_check.startswith("matches the ticket")
     assert res_inside.needs_review is False
-    assert any("تم تخطي فحص تداخل المتحدثين" in w for w in res_inside.warnings)
+    assert res_inside.review_reasons == []
+    assert not any("تم تخطي فحص تداخل المتحدثين" in w for w in res_inside.warnings)
 
     # Conflict outside top-k -> category_check differs + needs_review=True
     cfg_strict = RAGConfig(index_dir=cfg_wide.index_dir, conflict_top_k=1)
@@ -206,3 +213,55 @@ def test_unknown_speaker_over_20_percent_sets_needs_review(tmp_path: Path):
     )
     assert res.call.unknown_speaker_ratio > 0.20
     assert res.needs_review is True
+    assert any("20%" in r for r in res.review_reasons)
+
+
+def test_conflicting_ticket_fields_raises_value_error(tmp_path: Path):
+    index, cfg = _make_index(tmp_path)
+    bare_call = tmp_path / "bare.json"
+    bare_call.write_text(CALL_1_PATH.read_text(encoding="utf-8"), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="LOAN_INSTALLMENT") as exc_info:
+        prepare_agent_input(
+            bare_call,
+            category="Loans",
+            kb_key="LOAN_INSTALLMENT",
+            subcategory_id=2,
+            index=index,
+            config=cfg,
+        )
+    assert "2" in str(exc_info.value)
+
+    with pytest.raises(ValueError, match="Loan Clearance") as exc_info2:
+        prepare_agent_input(
+            bare_call,
+            category="Loans",
+            subcategory_id=2,
+            subcategory="Loan Clearance",
+            index=index,
+            config=cfg,
+        )
+    assert "2" in str(exc_info2.value)
+
+
+def test_all_unknown_speakers_sets_no_employee_turns(tmp_path: Path):
+    index, cfg = _make_index(tmp_path, conflict_top_k=14)
+    all_unk = {
+        "audio_id": "aud-all-unk",
+        "agent_id": "emp-1",
+        "duration": 10.0,
+        "segments": [
+            {"start": 0.0, "end": 5.0, "speaker": "unknown", "text": "مساء الخير بنك رقيب"},
+            {"start": 5.0, "end": 10.0, "speaker": "unknown", "text": "قسط القرض"},
+        ],
+        "needs_review": False,
+        "judge_applied": True,
+    }
+    res = prepare_agent_input(
+        all_unk, category="Loans", subcategory_id=4, index=index, config=cfg
+    )
+    assert all(t.role == "unknown" for t in res.call.turns)
+    assert res.needs_review is True
+    assert "no employee turns identified" in res.review_reasons
+    assert all(not ev.matches for ev in res.evidence_candidates)
+    assert res.fact_matches == []

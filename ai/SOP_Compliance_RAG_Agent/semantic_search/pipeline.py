@@ -45,6 +45,7 @@ class AgentInput(BaseModel):
     kb_key: str
     category_source: CategorySource
     needs_review: bool = False
+    review_reasons: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     category_guesses: CategoryGuessResult
     category_check: str | None = None
@@ -58,23 +59,23 @@ def _resolve_category(
     *,
     call: Call,
     kb_key: str | None,
-    category: str | None,
+    category: int | str | None,
     subcategory: str | None,
     subcategory_id: int | str | None,
     taxonomy: TaxonomyStore,
     valid_kb_keys: set[str],
 ) -> tuple[str, CategorySource]:
-    """Resolve kb_key using strict priority: kb_key -> subcategory_id -> subcategory name.
+    """Resolve kb_key using kb_key / subcategory_id / subcategory, rejecting conflicts.
 
-    Both ``category`` and at least one of ``kb_key`` / ``subcategory_id`` / ``subcategory``
-    must be provided (either as arguments or via the ticket metadata on ``call``).
+    Both ``category`` (id or name) and at least one of ``kb_key`` / ``subcategory_id`` /
+    ``subcategory`` must be provided (either as arguments or via the ticket metadata on ``call``).
     Raises ``ValueError`` if ticket data is missing, unknown, or inconsistent.
     """
     eff_cat = category if category is not None else call.provided_category
-    if not eff_cat or not str(eff_cat).strip():
+    if eff_cat is None or not str(eff_cat).strip():
         raise ValueError("Ticket category is required and cannot be empty.")
 
-    cat_keys = kb_keys_for_category(str(eff_cat), taxonomy=taxonomy)
+    cat_keys = kb_keys_for_category(eff_cat, taxonomy=taxonomy)
     if not cat_keys:
         raise ValueError(f"Unknown ticket category: {eff_cat!r}")
 
@@ -87,33 +88,33 @@ def _resolve_category(
             "At least one of kb_key, subcategory_id, or subcategory is required together with category."
         )
 
-    resolved_key: str | None = None
-    source: CategorySource | None = None
+    resolved_sources: list[tuple[str, Any, str]] = []
 
-    # 1. kb_key
     if eff_kb_key is not None:
         if eff_kb_key not in valid_kb_keys:
             raise ValueError(f"Unknown kb_key: {eff_kb_key!r}")
-        resolved_key = eff_kb_key
-        source = "ticket_kb_key"
+        resolved_sources.append(("kb_key", eff_kb_key, eff_kb_key))
 
-    # 2. subcategory_id
-    if resolved_key is None and eff_subcat_id is not None:
+    if eff_subcat_id is not None:
         hit = resolve_subcategory(eff_subcat_id, taxonomy=taxonomy)
         if hit is None:
             raise ValueError(f"Unknown subcategory_id: {eff_subcat_id!r}")
-        resolved_key = hit
-        source = "ticket_subcategory"
+        resolved_sources.append(("subcategory_id", eff_subcat_id, hit))
 
-    # 3. subcategory name
-    if resolved_key is None and eff_subcat is not None:
+    if eff_subcat is not None:
         hit = resolve_subcategory(eff_subcat, taxonomy=taxonomy)
         if hit is None:
             raise ValueError(f"Unknown subcategory: {eff_subcat!r}")
-        resolved_key = hit
-        source = "ticket_subcategory"
+        resolved_sources.append(("subcategory", eff_subcat, hit))
 
-    assert resolved_key is not None and source is not None
+    distinct_keys = {k for _, _, k in resolved_sources}
+    if len(distinct_keys) > 1:
+        details = ", ".join(f"{name}={val!r} (-> {key})" for name, val, key in resolved_sources)
+        raise ValueError(f"Conflicting ticket fields: {details}")
+
+    resolved_key = resolved_sources[0][2]
+    source: CategorySource = "ticket_kb_key" if eff_kb_key is not None else "ticket_subcategory"
+
     if resolved_key not in cat_keys:
         raise ValueError(
             f"Subcategory/kb_key {resolved_key!r} does not belong to category {eff_cat!r}."
@@ -125,7 +126,7 @@ def _resolve_category(
 def prepare_agent_input(
     call_json: Path | str | dict[str, Any],
     *,
-    category: str | None = None,
+    category: int | str | None = None,
     subcategory: str | None = None,
     subcategory_id: int | str | None = None,
     kb_key: str | None = None,
@@ -158,7 +159,15 @@ def prepare_agent_input(
     all_turns_keys = [g.kb_key for g in full_guesses.all_turns[: cfg.conflict_top_k]]
 
     warnings: list[str] = list(call.warnings)
-    needs_review = bool(call.asr_needs_review) or (call.unknown_speaker_ratio > 0.20)
+    review_reasons: list[str] = []
+    if call.asr_needs_review:
+        review_reasons.append("Upstream ASR flagged needs_review=True")
+    if call.unknown_speaker_ratio > 0.20:
+        review_reasons.append(
+            f"نسبة كلام المتحدث غير المعروف ({call.unknown_speaker_ratio:.0%}) تتجاوز 20%."
+        )
+    if not any(t.role == "employee" for t in call.turns):
+        review_reasons.append("no employee turns identified")
 
     cat_check: str | None = None
     if all_turns_keys:
@@ -168,10 +177,13 @@ def prepare_agent_input(
             cat_check = f"matches the ticket (within top-{cfg.conflict_top_k})"
         else:
             cat_check = f"differs from the ticket ({resolved_key})"
-            needs_review = True
-            warnings.append(
+            conflict_msg = (
                 f"تصنيف المكالمة ({all_turns_keys[0]}) يختلف عن تصنيف التذكرة ({resolved_key}) خارج أول {cfg.conflict_top_k} فئات."
             )
+            review_reasons.append(conflict_msg)
+            warnings.append(conflict_msg)
+
+    needs_review = bool(review_reasons)
 
     bundle = get_sop_bundle(resolved_key, cfg.kb_path)
     checklist = build_checklist(bundle)
@@ -203,6 +215,7 @@ def prepare_agent_input(
         kb_key=resolved_key,
         category_source=cat_source,
         needs_review=needs_review,
+        review_reasons=review_reasons,
         warnings=warnings,
         category_guesses=full_guesses,
         category_check=cat_check,

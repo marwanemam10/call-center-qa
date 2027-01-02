@@ -650,20 +650,22 @@ def verify_and_finalize(
             review_reasons.append(f"Order check failed ({oc.rule_id}): {oc.reason_ar}")
 
     # 4. Call-level needs_review triggers
+    if not any(t.role == "employee" for t in agent_input.call.turns):
+        review_reasons.append("no employee turns identified")
+        result.eval_status = "cannot_evaluate"
+
     if agent_input.category_source in ("guessed", "guessed_within_category"):
         review_reasons.append(
             f"Category was {agent_input.category_source} (not directly from ticket)"
         )
 
     if agent_input.needs_review:
-        review_reasons.append("Upstream pipeline flagged agent_input.needs_review=True")
-
-    for w in agent_input.warnings:
-        review_reasons.append(f"Pipeline warning: {w}")
-    for w in agent_input.call.warnings:
-        msg = f"Call warning: {w}"
-        if msg not in review_reasons and f"Pipeline warning: {w}" not in review_reasons:
-            review_reasons.append(msg)
+        if agent_input.review_reasons:
+            review_reasons.extend(agent_input.review_reasons)
+        else:
+            review_reasons.append("Upstream pipeline flagged agent_input.needs_review=True")
+    elif agent_input.review_reasons:
+        review_reasons.extend(agent_input.review_reasons)
 
     # Critical items with cannot_evaluate or low-confidence decisions
     try:

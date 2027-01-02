@@ -25,6 +25,7 @@ from ai.SOP_Compliance_RAG_Agent.sop_compliance.schemas import (
 )
 from ai.SOP_Compliance_RAG_Agent.sop_compliance.verify import check_completeness, verify_and_finalize
 from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput
+from ai.SOP_Compliance_RAG_Agent.semantic_search.statuses import STATUS_DEFINITIONS
 
 _PROMPT_PATH = Path(__file__).resolve().parents[2] / "agents" / "prompts" / "sop_compliance_prompts" / f"system_{PROMPT_VERSION}.md"
 _DEFAULT_LOG_DIR = Path(__file__).resolve().parent / "logs"
@@ -42,7 +43,15 @@ def _inline_gemini_schema(node: Any, defs: dict[str, Any]) -> Any:
         return _inline_gemini_schema(defs.get(ref_name, {}), defs)
     if "anyOf" in node:
         non_null = [b for b in node["anyOf"] if b != {"type": "null"}]
-        chosen = _inline_gemini_schema(non_null[0] if non_null else {}, defs)
+        resolved = [_inline_gemini_schema(b, defs) for b in non_null]
+        if resolved and all(
+            isinstance(b, dict) and b.get("type") == "string" and "enum" in b
+            for b in resolved
+        ):
+            merged_enum = list(dict.fromkeys(v for b in resolved for v in b["enum"]))
+            chosen: Any = {"type": "string", "enum": merged_enum}
+        else:
+            chosen = resolved[0] if resolved else {}
         if isinstance(chosen, dict) and len(non_null) < len(node["anyOf"]):
             chosen = {**chosen, "nullable": True}
         return chosen
@@ -62,7 +71,17 @@ def _inline_gemini_schema(node: Any, defs: dict[str, Any]) -> Any:
 def _gemini_response_schema() -> dict[str, Any]:
     raw = LLMComplianceOutput.model_json_schema()
     defs = raw.get("$defs", {})
-    return _inline_gemini_schema(raw, defs)
+    schema = _inline_gemini_schema(raw, defs)
+    all_statuses = list(STATUS_DEFINITIONS.keys())
+    item_props = (
+        schema.get("properties", {})
+        .get("items", {})
+        .get("items", {})
+        .get("properties", {})
+    )
+    if "status" in item_props:
+        item_props["status"] = {"type": "string", "enum": all_statuses}
+    return schema
 
 
 @runtime_checkable
@@ -306,11 +325,13 @@ def _build_fallback_result(
     call_id: str,
     model_name: str,
     error_reason: str,
+    *,
+    force_cannot_evaluate: bool = False,
 ) -> ComplianceResult:
     items: list[ItemComplianceResult] = []
     for c_item in agent_input.checklist:
         grp = map_checklist_group(c_item.group, c_item.answer_type)
-        if c_item.fixed_status == "not_applicable" and grp == "step":
+        if not force_cannot_evaluate and c_item.fixed_status == "not_applicable" and grp == "step":
             status = "not_applicable"
         else:
             status = "cannot_evaluate"
@@ -391,6 +412,26 @@ def run_agent1(
     parsed: LLMComplianceOutput | None = None
     last_error: str | None = None
     provider_error: str | None = None
+
+    if not any(t.role == "employee" for t in agent_input.call.turns):
+        result = _build_fallback_result(
+            agent_input,
+            call_id,
+            client.model_name,
+            "no employee turns identified",
+            force_cannot_evaluate=True,
+        )
+        result = verify_and_finalize(result, agent_input, kb_path=kb_path)
+        resolved_log_dir = log_dir or Path(os.getenv("RAQEEB_AGENT1_LOG_DIR") or _DEFAULT_LOG_DIR)
+        _log_run(
+            resolved_log_dir,
+            inputs_hash=inputs_hash,
+            model=client.model_name,
+            prompt_version=PROMPT_VERSION,
+            raw_llm_outputs=raw_outputs,
+            final_result=result,
+        )
+        return result
 
     try:
         raw_1 = client.generate_json(system_prompt, user_prompt, temperature=0.0)

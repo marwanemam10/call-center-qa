@@ -19,6 +19,7 @@ class TaxonomyEntry(BaseModel):
     """Single subcategory mapping entry."""
 
     subcategory_id: int
+    category_id: int | None = None
     category_name: str
     subcategory_name: str
     subcategory_name_ar: str
@@ -60,10 +61,12 @@ class CSVTaxonomy:
         with csv_path.open("r", encoding="utf-8") as f:
             for idx, row in enumerate(csv.DictReader(f), start=1):
                 sid = int(row["subcategory_id"]) if row.get("subcategory_id") else idx
+                cid = int(row["category_id"]) if row.get("category_id") else None
                 kb_key = str(row["kb_key"]).strip()
                 rows.append(
                     TaxonomyEntry(
                         subcategory_id=sid,
+                        category_id=cid,
                         category_name=str(row["category_name"]).strip(),
                         subcategory_name=str(row["subcategory_name"]).strip(),
                         subcategory_name_ar=str(row["subcategory_name_ar"]).strip(),
@@ -95,14 +98,19 @@ def list_categories(taxonomy: TaxonomyStore | None = None) -> list[str]:
 
 
 def list_subcategories(
-    category_name: str | None = None,
+    category_name: int | str | None = None,
     taxonomy: TaxonomyStore | None = None,
 ) -> list[TaxonomyEntry]:
-    """Return taxonomy entries, optionally filtered by category_name (case-insensitive)."""
+    """Return taxonomy entries, optionally filtered by category_id or category_name."""
     entries = _get_store(taxonomy).entries()
     if category_name is None:
         return entries
-    target = _norm(category_name)
+    if isinstance(category_name, int) or (
+        isinstance(category_name, str) and category_name.strip().isdigit()
+    ):
+        target_cid = int(category_name)
+        return [e for e in entries if e.category_id == target_cid]
+    target = _norm(str(category_name))
     return [e for e in entries if _norm(e.category_name) == target]
 
 
@@ -132,10 +140,10 @@ def resolve_subcategory(
 
 
 def kb_keys_for_category(
-    category_name: str,
+    category_name: int | str,
     taxonomy: TaxonomyStore | None = None,
 ) -> list[str]:
-    """Return all kb_keys belonging to `category_name` (case-insensitive)."""
+    """Return all kb_keys belonging to `category_name` (category_id or case-insensitive name)."""
     return [e.kb_key for e in list_subcategories(category_name, taxonomy=taxonomy)]
 
 

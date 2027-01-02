@@ -179,13 +179,14 @@
     "provided_kb_key": null,
     "provided_category": "Loans",
     "provided_subcategory": "Loan Installment",
-    "provided_subcategory_id": null,
+    "provided_subcategory_id": 4,
     "category_source": "guessed",
     "warnings": []
   },
   "kb_key": "LOAN_INSTALLMENT",
   "category_source": "ticket_subcategory",
   "needs_review": false,
+  "review_reasons": [],
   "warnings": [],
   "category_guesses": {
     "first_two_turns": [

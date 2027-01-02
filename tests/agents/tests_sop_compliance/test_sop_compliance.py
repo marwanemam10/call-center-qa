@@ -53,6 +53,7 @@ def _make_agent_input(
     *,
     category_source: str = "ticket_kb_key",
     needs_review: bool = False,
+    review_reasons: list[str] | None = None,
     warnings: list[str] | None = None,
     call_warnings: list[str] | None = None,
 ) -> AgentInput:
@@ -79,6 +80,7 @@ def _make_agent_input(
         kb_key=kb_key,
         category_source=category_source,  # type: ignore[arg-type]
         needs_review=needs_review,
+        review_reasons=review_reasons or [],
         warnings=warnings or [],
         category_guesses=CategoryGuessResult(first_two_turns=[], all_turns=[]),
         checklist=checklist,
@@ -491,23 +493,35 @@ def test_fact_wrong_arabic_number_detected_in_code(tmp_path: Path) -> None:
 
 
 def test_needs_review_triggers(tmp_path: Path) -> None:
-    agent_input = _make_agent_input(
+    # Informational warnings alone must NOT trigger needs_review
+    clean_input = _make_agent_input(
+        "LOAN_INSTALLMENT",
+        _loan_turns(),
+        category_source="ticket_kb_key",
+        needs_review=False,
+        warnings=["informational note"],
+        call_warnings=["informational call note"],
+    )
+    items = _baseline_llm_items(clean_input)
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+    clean_res = run_agent1(clean_input, llm_client=fake, log_dir=tmp_path)
+    assert clean_res.eval_status == "evaluated"
+    assert clean_res.review_reasons == []
+
+    # Real review_reasons on AgentInput DO trigger needs_review
+    flagged_input = _make_agent_input(
         "LOAN_INSTALLMENT",
         _loan_turns(),
         category_source="ticket_kb_key",
         needs_review=True,
-        warnings=["ASR low confidence (needs_review)"],
-        call_warnings=["multi-speaker segment detected"],
+        review_reasons=["Upstream ASR flagged needs_review=True"],
+        warnings=["informational note"],
     )
-    items = _baseline_llm_items(agent_input)
-    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
-    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
-
+    fake2 = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+    res = run_agent1(flagged_input, llm_client=fake2, log_dir=tmp_path)
     assert res.eval_status == "needs_review"
-    joined = " | ".join(res.review_reasons)
-    assert "agent_input.needs_review=True" in joined
-    assert "ASR low confidence" in joined
-    assert "multi-speaker segment detected" in joined
+    assert "Upstream ASR flagged needs_review=True" in res.review_reasons
+    assert all("informational note" not in r for r in res.review_reasons)
 
 
 def test_provider_error_returns_cannot_evaluate_fallback(tmp_path: Path) -> None:
@@ -682,3 +696,122 @@ def test_unwritable_log_dir_warns_without_crashing(tmp_path: Path) -> None:
     with pytest.warns(RuntimeWarning, match="Failed to write Agent 1 run log"):
         res = run_agent1(agent_input, llm_client=fake, log_dir=blocker_file)
     assert res.eval_status == "evaluated"
+
+
+def test_gemini_response_schema_has_all_statuses_and_accepts_fact_forbidden(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import httpx
+    from ai.SOP_Compliance_RAG_Agent.semantic_search.statuses import STATUS_DEFINITIONS
+    from ai.SOP_Compliance_RAG_Agent.sop_compliance.agent import EnvLLMClient, _gemini_response_schema
+
+    schema = _gemini_response_schema()
+    status_enum = schema["properties"]["items"]["items"]["properties"]["status"]["enum"]
+    assert set(status_enum) == set(STATUS_DEFINITIONS.keys())
+
+    turns = _loan_turns()
+    agent_input = _make_agent_input("LOAN_INSTALLMENT", turns)
+    forbidden_id = next(c.item_id for c in agent_input.checklist if c.answer_type == "forbidden")
+    items = _baseline_llm_items(
+        agent_input,
+        overrides={
+            "LI-F03": {
+                "status": "stated_correctly",
+                "evidence": [
+                    {
+                        "turn_index": 4,
+                        "speaker_role": "employee",
+                        "quote": "غرامة التأخير اتنين في المية من قيمة القسط المتأخر وبحد أدنى تلاتين جنيه",
+                    }
+                ],
+                "stated_value": "2% / 30",
+                "kb_value": "2% / 30",
+            },
+            forbidden_id: {
+                "status": "not_violated",
+                "evidence": [],
+            },
+        },
+    )
+    payload_text = json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)
+    captured_payloads: list[dict[str, Any]] = []
+
+    class _FakeResp:
+        status_code = 200
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict[str, Any]:
+            return {"candidates": [{"content": {"parts": [{"text": payload_text}]}}]}
+
+    def _fake_post(url: str, *, headers: dict[str, str], json: dict[str, Any], timeout: float):
+        captured_payloads.append(json)
+        return _FakeResp()
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(httpx, "post", _fake_post)
+
+    client = EnvLLMClient(provider="gemini")
+    res = run_agent1(agent_input, llm_client=client, log_dir=tmp_path)
+
+    assert len(captured_payloads) == 1
+    sent_enum = captured_payloads[0]["generationConfig"]["responseSchema"]["properties"]["items"][
+        "items"
+    ]["properties"]["status"]["enum"]
+    assert set(sent_enum) == set(STATUS_DEFINITIONS.keys())
+    assert res.eval_status == "evaluated"
+    by_id = {i.item_id: i for i in res.items}
+    assert by_id["LI-F03"].status == "stated_correctly"
+    assert by_id[forbidden_id].status == "not_violated"
+
+
+def test_call_1_judged_evaluates_cleanly_and_real_triggers_flag_review(tmp_path: Path) -> None:
+    from ai.SOP_Compliance_RAG_Agent.semantic_search.config import RAGConfig
+    from ai.SOP_Compliance_RAG_Agent.semantic_search.index import KBIndex, build_index
+    from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import prepare_agent_input
+    from tests.agents.tests_rag.test_index import FakeEmbedder
+
+    chunks_path = Path("ai/SOP_Compliance_RAG_Agent/semantic_search/data/kb_chunks.jsonl")
+    idx_dir = tmp_path / "index"
+    embedder = FakeEmbedder()
+    build_index(chunks_path=chunks_path, out_dir=idx_dir, embedder=embedder)
+    index = KBIndex.load(idx_dir, chunks_path=chunks_path, embedder=embedder)
+    cfg = RAGConfig(index_dir=idx_dir, conflict_top_k=14)
+
+    judged_path = Path("ai/SOP_Compliance_RAG_Agent/demo/samples/call-1.judged.json")
+    agent_input = prepare_agent_input(
+        judged_path,
+        category="Loans",
+        subcategory_id=4,
+        index=index,
+        config=cfg,
+    )
+    assert agent_input.needs_review is False
+    assert agent_input.review_reasons == []
+
+    items = _baseline_llm_items(agent_input)
+    fake = FakeLLMClient([json.dumps({"items": items, "extra_facts": []}, ensure_ascii=False)])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+    assert res.eval_status == "evaluated"
+    assert res.review_reasons == []
+
+
+def test_all_unknown_speakers_returns_cannot_evaluate(tmp_path: Path) -> None:
+    turns = [
+        CallTurn(turn_index=0, speaker="unknown", role="unknown", start=0.0, end=4.0, text="مساء الخير"),
+        CallTurn(turn_index=1, speaker="unknown", role="unknown", start=4.0, end=8.0, text="قسط القرض"),
+    ]
+    agent_input = _make_agent_input(
+        "LOAN_INSTALLMENT",
+        turns,
+        needs_review=True,
+        review_reasons=["no employee turns identified"],
+    )
+    fake = FakeLLMClient(["{}"])
+    res = run_agent1(agent_input, llm_client=fake, log_dir=tmp_path)
+
+    assert len(fake.calls) == 0
+    assert res.eval_status == "cannot_evaluate"
+    assert "no employee turns identified" in res.review_reasons
+    assert all(item.status == "cannot_evaluate" for item in res.items)
