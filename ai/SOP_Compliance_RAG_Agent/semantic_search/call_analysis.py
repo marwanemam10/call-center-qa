@@ -14,7 +14,7 @@ from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import ChecklistItem
 from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import load_kb
 from ai.SOP_Compliance_RAG_Agent.semantic_search.index import Embedder, KBIndex, l2_normalize
 
-DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
+DEFAULT_KB_PATH = Path(__file__).resolve().parents[3] / "ai" / "kb" / "raqeeb_kb.yaml"
 DEFAULT_WINDOW_SIZE = int(os.environ.get("RAQEEB_WINDOW_SIZE", "12"))
 DEFAULT_WINDOW_STRIDE = int(os.environ.get("RAQEEB_WINDOW_STRIDE", "6"))
 EVIDENCE_DISCLAIMER = "جمل مشابهة، وليست حكماً نهائياً (Similar sentences, not a verdict)"
@@ -24,6 +24,7 @@ _TRAILING_PUNCT = "؟،.!?,:؛"
 
 _EMPLOYEE_LABELS = {"agent", "employee", "staff", "rep", "csr", "موظف"}
 _CUSTOMER_LABELS = {"customer", "client", "caller", "user", "عميل"}
+_UNKNOWN_LABELS = {"unknown", "غير معروف"}
 
 
 class CallTurn(BaseModel):
@@ -31,7 +32,7 @@ class CallTurn(BaseModel):
 
     turn_index: int
     speaker: str
-    role: Literal["employee", "customer"]
+    role: Literal["employee", "customer", "unknown"]
     start: float
     end: float
     text: str
@@ -40,14 +41,18 @@ class CallTurn(BaseModel):
 class Call(BaseModel):
     """Loaded and validated diarized call."""
 
+    call_id: str | None = None
+    employee_id: str | None = None
     audio_path: str | None = None
     duration: float | None = None
     turns: list[CallTurn]
     employee_speaker: str
     role_rule: str
     role_source: Literal["from_diarization", "bank_name_rule"] = "bank_name_rule"
+    asr_needs_review: bool = False
+    unknown_speaker_ratio: float = 0.0
     provided_kb_key: str | None = None
-    provided_category: str | None = None
+    provided_category: int | str | None = None
     provided_subcategory: str | None = None
     provided_subcategory_id: int | str | None = None
     category_source: Literal["from_ticket", "guessed"] = "guessed"
@@ -252,17 +257,26 @@ def _detect_roles(
     if not raw_turns:
         return "speaker_0", "لا توجد مقاطع؛ تم افتراض speaker_0 كموظف", "bank_name_rule"
 
+    non_unknown_turns = [
+        t for t in raw_turns if str(t["speaker"]).strip().lower() not in _UNKNOWN_LABELS
+    ]
+    if not non_unknown_turns:
+        return "", "لم يتم تحديد أي متحدث موظف (جميع المقاطع غير معروفة)", "from_diarization"
+
     speakers = {str(t["speaker"]) for t in raw_turns}
     explicit_emp = [s for s in speakers if s.strip().lower() in _EMPLOYEE_LABELS]
     explicit_cust = [s for s in speakers if s.strip().lower() in _CUSTOMER_LABELS]
-    if explicit_emp and (explicit_cust or len(speakers) == 1):
+    explicit_unk = [s for s in speakers if s.strip().lower() in _UNKNOWN_LABELS]
+    if explicit_emp and (explicit_cust or explicit_unk or len(speakers) == 1):
         emp = explicit_emp[0]
         return emp, f"أدوار المتحدثين محددة مباشرة من التسميات ({emp})", "from_diarization"
+    if explicit_unk and explicit_cust and not explicit_emp:
+        return "", "لم يتم تحديد أي متحدث موظف من التسميات", "from_diarization"
 
     norm_bank = normalize_arabic(bank_ar)
     tokens_to_match = [t for t in (norm_bank, "رقيب", "ببنك") if t]
 
-    for turn in raw_turns[:3]:
+    for turn in non_unknown_turns[:3]:
         norm_text = normalize_arabic(str(turn["text"]))
         for tok in tokens_to_match:
             if tok in norm_text:
@@ -273,7 +287,7 @@ def _detect_roles(
                     "bank_name_rule",
                 )
 
-    first_spk = str(raw_turns[0]["speaker"])
+    first_spk = str(non_unknown_turns[0]["speaker"])
     return (
         first_spk,
         f"لم يُذكر اسم البنك في أول 3 أدوار؛ تم اعتبار المتحدث الأول ({first_spk}) موظفاً",
@@ -293,13 +307,19 @@ def _extract_ticket_fields(
                 merged.update(json.load(f))
     merged.update(data)
 
-    kb_key = merged.get("kb_key") or merged.get("category_id")
-    category = merged.get("category") or merged.get("category_name")
+    raw_cat_id = merged.get("category_id")
+    cat_id_is_numeric = isinstance(raw_cat_id, int) or (
+        isinstance(raw_cat_id, str) and raw_cat_id.strip().isdigit()
+    )
+    kb_key = merged.get("kb_key") or (raw_cat_id if raw_cat_id and not cat_id_is_numeric else None)
+    category = merged.get("category") or merged.get("category_name") or (
+        raw_cat_id if cat_id_is_numeric else None
+    )
     subcategory = merged.get("subcategory") or merged.get("subcategory_name")
     subcategory_id = merged.get("subcategory_id")
     return {
         "kb_key": str(kb_key) if kb_key else None,
-        "category": str(category) if category else None,
+        "category": category if isinstance(category, int) else (str(category) if category else None),
         "subcategory": str(subcategory) if subcategory else None,
         "subcategory_id": subcategory_id,
     }
@@ -322,33 +342,54 @@ def load_call(
     resolved_bank = bank_ar if bank_ar is not None else get_bank_name_ar(kb_path)
     warnings: list[str] = []
 
-    if data.get("needs_review"):
+    asr_needs_review = bool(data.get("needs_review"))
+    if asr_needs_review:
         reasons = ", ".join(str(r) for r in data.get("review_reasons", []))
         suffix = f" ({reasons})" if reasons else ""
         warnings.append(f"المكالمة تحتاج مراجعة بشرية (needs_review=true){suffix}.")
 
     words = data.get("words") or []
     diarized = data.get("diarized_segments")
-    if diarized:
+    segments = data.get("segments")
+    if diarized is not None:
         raw_turns = [dict(seg) for seg in diarized]
-        warnings.extend(_check_mixed_speakers(raw_turns, words))
+        if words:
+            warnings.extend(_check_mixed_speakers(raw_turns, words))
+        else:
+            warnings.append("تم تخطي فحص تداخل المتحدثين لعدم وجود قائمة الكلمات (words).")
+    elif segments is not None:
+        raw_turns = [dict(seg) for seg in segments]
+        if words:
+            warnings.extend(_check_mixed_speakers(raw_turns, words))
     else:
         raw_turns = _turns_from_words(words)
         warnings.append("تمت إعادة بناء الأدوار من قائمة الكلمات لعدم وجود diarized_segments.")
 
+    is_judged_format = diarized is None and segments is not None
     corrections = data.get("corrections") or []
-    for seg in raw_turns:
-        seg["text"] = _apply_corrections(str(seg.get("text", "")), corrections)
+    if not (is_judged_format and data.get("judge_applied", False)):
+        for seg in raw_turns:
+            seg["text"] = _apply_corrections(str(seg.get("text", "")), corrections)
 
     employee_speaker, role_rule, role_source = _detect_roles(raw_turns, resolved_bank)
     ticket_fields = _extract_ticket_fields(data, call_path)
     provided_kb_key = ticket_fields["kb_key"]
 
+    def _map_role(spk: str) -> Literal["employee", "customer", "unknown"]:
+        norm_spk = spk.strip().lower()
+        if norm_spk in _UNKNOWN_LABELS:
+            return "unknown"
+        if role_source == "from_diarization":
+            if norm_spk in _EMPLOYEE_LABELS:
+                return "employee"
+            return "customer"
+        return "employee" if spk == employee_speaker else "customer"
+
     turns = [
         CallTurn(
             turn_index=idx,
             speaker=str(seg["speaker"]),
-            role="employee" if str(seg["speaker"]) == employee_speaker else "customer",
+            role=_map_role(str(seg["speaker"])),
             start=float(seg["start"]),
             end=float(seg["end"]),
             text=str(seg["text"]),
@@ -356,13 +397,35 @@ def load_call(
         for idx, seg in enumerate(raw_turns)
     ]
 
+    unknown_turns = [t for t in turns if t.role == "unknown"]
+    unknown_ratio = 0.0
+    if unknown_turns:
+        unknown_dur = sum(max(0.0, t.end - t.start) for t in unknown_turns)
+        total_dur = float(data["duration"]) if data.get("duration") else sum(
+            max(0.0, t.end - t.start) for t in turns
+        )
+        if total_dur > 0:
+            unknown_ratio = unknown_dur / total_dur
+        warnings.append(
+            f"يوجد {len(unknown_turns)} مقاطع لمتحدث غير معروف (unknown) بنسبة {unknown_ratio:.0%} من مدة المكالمة؛ تم استبعادها من الأدلة ومطابقة الحقائق."
+        )
+
+    if not any(t.role == "employee" for t in turns):
+        warnings.append("لم يتم تحديد أي أدوار للموظف في المكالمة (no employee turns identified).")
+
+    raw_audio_id = data.get("audio_id")
+    raw_agent_id = data.get("agent_id")
     return Call(
+        call_id=str(raw_audio_id) if raw_audio_id is not None else None,
+        employee_id=str(raw_agent_id) if raw_agent_id is not None else None,
         audio_path=data.get("audio_path"),
         duration=data.get("duration"),
         turns=turns,
         employee_speaker=employee_speaker,
         role_rule=role_rule,
         role_source=role_source,
+        asr_needs_review=asr_needs_review,
+        unknown_speaker_ratio=unknown_ratio,
         provided_kb_key=provided_kb_key,
         provided_category=ticket_fields["category"],
         provided_subcategory=ticket_fields["subcategory"],

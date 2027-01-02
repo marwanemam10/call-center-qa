@@ -1,4 +1,4 @@
-"""Pytest configuration for ai/rag/tests: skip @pytest.mark.slow and @pytest.mark.api by default."""
+"""Pytest configuration for tests/agents/tests_rag: skip @pytest.mark.slow and @pytest.mark.api by default."""
 from __future__ import annotations
 
 import pytest

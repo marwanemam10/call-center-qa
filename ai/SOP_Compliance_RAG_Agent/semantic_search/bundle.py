@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import load_kb
 
-DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
+DEFAULT_KB_PATH = Path(__file__).resolve().parents[3] / "ai" / "kb" / "raqeeb_kb.yaml"
 
 
 class UnknownCategoryError(KeyError):

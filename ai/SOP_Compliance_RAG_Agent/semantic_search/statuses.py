@@ -71,7 +71,7 @@ STATUS_DEFINITIONS: dict[str, StatusDefinition] = {
 
 ALLOWED_STATUSES: dict[AnswerType, list[str]] = {
     "step": ["done", "partial", "missed", "not_applicable", "cannot_evaluate"],
-    "fact": ["stated_correctly", "stated_incorrectly", "not_mentioned"],
+    "fact": ["stated_correctly", "stated_incorrectly", "not_mentioned", "cannot_evaluate"],
     "forbidden": ["violated", "not_violated", "cannot_evaluate"],
 }
 

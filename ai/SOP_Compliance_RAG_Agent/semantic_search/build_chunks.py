@@ -7,8 +7,11 @@ from pathlib import Path
 
 from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import chunk_kb, load_kb, write_jsonl
 
-DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
-DEFAULT_OUT_DIR = Path("ai/rag/data")
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_PKG_ROOT = Path(__file__).resolve().parent
+
+DEFAULT_KB_PATH = _REPO_ROOT / "ai" / "kb" / "raqeeb_kb.yaml"
+DEFAULT_OUT_DIR = _PKG_ROOT / "data"
 
 
 def build_chunks(

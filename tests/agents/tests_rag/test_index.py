@@ -21,7 +21,7 @@ from ai.SOP_Compliance_RAG_Agent.semantic_search.index import (
     get_model_prefixes,
 )
 
-CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
+CHUNKS_PATH = Path("ai/SOP_Compliance_RAG_Agent/semantic_search/data/kb_chunks.jsonl")
 
 
 class FakeEmbedder:
@@ -116,7 +116,7 @@ def test_stale_index_raises(tmp_path: Path):
 
 
 def test_deepinfra_missing_key_raises(monkeypatch):
-    monkeypatch.setattr("ai.SOP_Compliance_RAG_Agent.semantic_search.index.load_dotenv", lambda: False)
+    monkeypatch.setattr("ai.SOP_Compliance_RAG_Agent.semantic_search.index.load_dotenv", lambda *args, **kwargs: False)
     monkeypatch.delenv("DEEPINFRA_API_KEY", raising=False)
     monkeypatch.delenv("RAQEEB_EMBED_BACKEND", raising=False)
     with pytest.raises(ValueError, match="DEEPINFRA_API_KEY"):

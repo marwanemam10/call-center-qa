@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import re
+import time
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -23,11 +25,63 @@ from ai.SOP_Compliance_RAG_Agent.sop_compliance.schemas import (
 )
 from ai.SOP_Compliance_RAG_Agent.sop_compliance.verify import check_completeness, verify_and_finalize
 from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput
+from ai.SOP_Compliance_RAG_Agent.semantic_search.statuses import STATUS_DEFINITIONS
 
 _PROMPT_PATH = Path(__file__).resolve().parents[2] / "agents" / "prompts" / "sop_compliance_prompts" / f"system_{PROMPT_VERSION}.md"
 _DEFAULT_LOG_DIR = Path(__file__).resolve().parent / "logs"
 
 _CODE_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE)
+_RETRY_STATUS = {429, 500, 502, 503, 504}
+
+
+def _inline_gemini_schema(node: Any, defs: dict[str, Any]) -> Any:
+    """Convert a Pydantic JSON schema into a Gemini-compatible responseSchema."""
+    if not isinstance(node, dict):
+        return node
+    if "$ref" in node:
+        ref_name = str(node["$ref"]).rsplit("/", 1)[-1]
+        return _inline_gemini_schema(defs.get(ref_name, {}), defs)
+    if "anyOf" in node:
+        non_null = [b for b in node["anyOf"] if b != {"type": "null"}]
+        resolved = [_inline_gemini_schema(b, defs) for b in non_null]
+        if resolved and all(
+            isinstance(b, dict) and b.get("type") == "string" and "enum" in b
+            for b in resolved
+        ):
+            merged_enum = list(dict.fromkeys(v for b in resolved for v in b["enum"]))
+            chosen: Any = {"type": "string", "enum": merged_enum}
+        else:
+            chosen = resolved[0] if resolved else {}
+        if isinstance(chosen, dict) and len(non_null) < len(node["anyOf"]):
+            chosen = {**chosen, "nullable": True}
+        return chosen
+    out: dict[str, Any] = {}
+    for k, v in node.items():
+        if k in ("$defs", "title", "default", "additionalProperties"):
+            continue
+        if k == "properties" and isinstance(v, dict):
+            out[k] = {pk: _inline_gemini_schema(pv, defs) for pk, pv in v.items()}
+        elif k == "items":
+            out[k] = _inline_gemini_schema(v, defs)
+        else:
+            out[k] = v
+    return out
+
+
+def _gemini_response_schema() -> dict[str, Any]:
+    raw = LLMComplianceOutput.model_json_schema()
+    defs = raw.get("$defs", {})
+    schema = _inline_gemini_schema(raw, defs)
+    all_statuses = list(STATUS_DEFINITIONS.keys())
+    item_props = (
+        schema.get("properties", {})
+        .get("items", {})
+        .get("items", {})
+        .get("properties", {})
+    )
+    if "status" in item_props:
+        item_props["status"] = {"type": "string", "enum": all_statuses}
+    return schema
 
 
 @runtime_checkable
@@ -55,6 +109,8 @@ class EnvLLMClient:
         provider: str | None = None,
         model: str | None = None,
         timeout_s: float = 60.0,
+        max_retries: int = 3,
+        backoff_base_s: float = 5.0,
     ) -> None:
         load_dotenv()
         self.provider = (provider or os.getenv("RAQEEB_LLM_PROVIDER", "gemini")).strip().lower()
@@ -68,6 +124,8 @@ class EnvLLMClient:
             model or os.getenv("RAQEEB_LLM_MODEL") or default_models.get(self.provider, gemini_cfg["default_model"])
         ).strip()
         self.timeout_s = timeout_s
+        self.max_retries = max(1, max_retries)
+        self.backoff_base_s = backoff_base_s
 
     def generate_json(
         self,
@@ -81,6 +139,29 @@ class EnvLLMClient:
         if self.provider in ("openai", "deepinfra"):
             return self._call_openai_compat(system_prompt, user_prompt, temperature=temperature)
         raise ValueError(f"Unsupported RAQEEB_LLM_PROVIDER: {self.provider!r}")
+
+    def _post_with_retries(
+        self,
+        url: str,
+        *,
+        headers: dict[str, str],
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        for attempt in range(self.max_retries):
+            last = attempt == self.max_retries - 1
+            try:
+                resp = httpx.post(url, headers=headers, json=payload, timeout=self.timeout_s)
+                resp.raise_for_status()
+                return resp.json()
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code not in _RETRY_STATUS or last:
+                    raise RuntimeError(f"{self.provider} HTTP {exc.response.status_code}") from exc
+            except (httpx.TimeoutException, httpx.RequestError) as exc:
+                if last:
+                    raise RuntimeError(f"{self.provider} request failed: {exc}") from exc
+            if self.backoff_base_s > 0:
+                time.sleep(self.backoff_base_s * (2 ** attempt))
+        raise RuntimeError(f"{self.provider} failed after {self.max_retries} attempts")
 
     def _call_gemini(self, system_prompt: str, user_prompt: str, *, temperature: float) -> str:
         gemini_cfg = PROVIDERS["gemini_judge"]
@@ -98,11 +179,10 @@ class EnvLLMClient:
             "generationConfig": {
                 "temperature": temperature,
                 "responseMimeType": "application/json",
+                "responseSchema": _gemini_response_schema(),
             },
         }
-        resp = httpx.post(url, headers=headers, json=payload, timeout=self.timeout_s)
-        resp.raise_for_status()
-        data = resp.json()
+        data = self._post_with_retries(url, headers=headers, payload=payload)
         return data["candidates"][0]["content"]["parts"][0]["text"]
 
     def _call_openai_compat(self, system_prompt: str, user_prompt: str, *, temperature: float) -> str:
@@ -128,9 +208,7 @@ class EnvLLMClient:
                 {"role": "user", "content": user_prompt},
             ],
         }
-        resp = httpx.post(url, headers=headers, json=payload, timeout=self.timeout_s)
-        resp.raise_for_status()
-        data = resp.json()
+        data = self._post_with_retries(url, headers=headers, payload=payload)
         return data["choices"][0]["message"]["content"]
 
 
@@ -139,6 +217,8 @@ def _load_system_prompt() -> str:
 
 
 def _derive_call_id(agent_input: AgentInput) -> str:
+    if agent_input.call.call_id:
+        return str(agent_input.call.call_id)
     if agent_input.call.audio_path:
         return Path(agent_input.call.audio_path).stem
     turns_payload = json.dumps(
@@ -245,14 +325,14 @@ def _build_fallback_result(
     call_id: str,
     model_name: str,
     error_reason: str,
+    *,
+    force_cannot_evaluate: bool = False,
 ) -> ComplianceResult:
     items: list[ItemComplianceResult] = []
     for c_item in agent_input.checklist:
         grp = map_checklist_group(c_item.group, c_item.answer_type)
-        if c_item.fixed_status == "not_applicable" and grp == "step":
+        if not force_cannot_evaluate and c_item.fixed_status == "not_applicable" and grp == "step":
             status = "not_applicable"
-        elif grp == "fact":
-            status = "not_mentioned"
         else:
             status = "cannot_evaluate"
         items.append(
@@ -269,6 +349,7 @@ def _build_fallback_result(
         )
     return ComplianceResult(
         call_id=call_id,
+        employee_id=agent_input.call.employee_id,
         kb_key=agent_input.kb_key,
         kb_version=agent_input.kb_version,
         model=model_name,
@@ -290,18 +371,25 @@ def _log_run(
     raw_llm_outputs: list[str],
     final_result: ComplianceResult,
 ) -> None:
-    log_dir.mkdir(parents=True, exist_ok=True)
-    log_path = log_dir / "runs.jsonl"
-    record: dict[str, Any] = {
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "inputs_hash": inputs_hash,
-        "model": model,
-        "prompt_version": prompt_version,
-        "raw_llm_outputs": raw_llm_outputs,
-        "final_result": final_result.model_dump(mode="json"),
-    }
-    with log_path.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    try:
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log_path = log_dir / "runs.jsonl"
+        record: dict[str, Any] = {
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "inputs_hash": inputs_hash,
+            "model": model,
+            "prompt_version": prompt_version,
+            "raw_llm_outputs": raw_llm_outputs,
+            "final_result": final_result.model_dump(mode="json"),
+        }
+        with log_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+    except OSError as exc:
+        warnings.warn(
+            f"Failed to write Agent 1 run log to {log_dir}: {exc}",
+            RuntimeWarning,
+            stacklevel=2,
+        )
 
 
 def run_agent1(
@@ -323,33 +411,58 @@ def run_agent1(
     raw_outputs: list[str] = []
     parsed: LLMComplianceOutput | None = None
     last_error: str | None = None
+    provider_error: str | None = None
 
-    # Attempt 1
-    raw_1 = client.generate_json(system_prompt, user_prompt, temperature=0.0)
-    raw_outputs.append(raw_1)
-    parsed, last_error = _parse_and_validate(raw_1, agent_input)
-
-    # Retry once on invalid JSON, Pydantic validation error, or completeness failure
-    if parsed is None and last_error is not None:
-        retry_prompt = (
-            f"{user_prompt}\n\n"
-            f"## Previous Output Error (Fix and Return Valid JSON Only)\n{last_error}"
-        )
-        raw_2 = client.generate_json(system_prompt, retry_prompt, temperature=0.0)
-        raw_outputs.append(raw_2)
-        parsed, last_error = _parse_and_validate(raw_2, agent_input)
-
-    if parsed is None:
+    if not any(t.role == "employee" for t in agent_input.call.turns):
         result = _build_fallback_result(
             agent_input,
             call_id,
             client.model_name,
-            f"LLM output failed validation after retry: {last_error}",
+            "no employee turns identified",
+            force_cannot_evaluate=True,
+        )
+        result = verify_and_finalize(result, agent_input, kb_path=kb_path)
+        resolved_log_dir = log_dir or Path(os.getenv("RAQEEB_AGENT1_LOG_DIR") or _DEFAULT_LOG_DIR)
+        _log_run(
+            resolved_log_dir,
+            inputs_hash=inputs_hash,
+            model=client.model_name,
+            prompt_version=PROMPT_VERSION,
+            raw_llm_outputs=raw_outputs,
+            final_result=result,
+        )
+        return result
+
+    try:
+        raw_1 = client.generate_json(system_prompt, user_prompt, temperature=0.0)
+        raw_outputs.append(raw_1)
+        parsed, last_error = _parse_and_validate(raw_1, agent_input)
+
+        # Retry once on invalid JSON, Pydantic validation error, or completeness failure
+        if parsed is None and last_error is not None:
+            retry_prompt = (
+                f"{user_prompt}\n\n"
+                f"## Previous Output Error (Fix and Return Valid JSON Only)\n{last_error}"
+            )
+            raw_2 = client.generate_json(system_prompt, retry_prompt, temperature=0.0)
+            raw_outputs.append(raw_2)
+            parsed, last_error = _parse_and_validate(raw_2, agent_input)
+    except Exception as exc:
+        provider_error = f"LLM provider error: {exc}"
+
+    if parsed is None:
+        reason = provider_error or f"LLM output failed validation after retry: {last_error}"
+        result = _build_fallback_result(
+            agent_input,
+            call_id,
+            client.model_name,
+            reason,
         )
         result = verify_and_finalize(result, agent_input, kb_path=kb_path)
     else:
         result = ComplianceResult(
             call_id=call_id,
+            employee_id=agent_input.call.employee_id,
             kb_key=agent_input.kb_key,
             kb_version=agent_input.kb_version,
             model=client.model_name,
@@ -362,8 +475,9 @@ def run_agent1(
         )
         result = verify_and_finalize(result, agent_input, kb_path=kb_path)
 
+    resolved_log_dir = log_dir or Path(os.getenv("RAQEEB_AGENT1_LOG_DIR") or _DEFAULT_LOG_DIR)
     _log_run(
-        log_dir or _DEFAULT_LOG_DIR,
+        resolved_log_dir,
         inputs_hash=inputs_hash,
         model=client.model_name,
         prompt_version=PROMPT_VERSION,

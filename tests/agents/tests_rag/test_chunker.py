@@ -176,5 +176,15 @@ def test_deterministic_consecutive_runs(tmp_path: Path):
 
 def test_committed_chunks_match_fresh_build(tmp_path: Path):
     build_chunks(KB_PATH, tmp_path)
-    assert Path("ai/rag/data/kb_chunks.jsonl").read_bytes() == (tmp_path / "kb_chunks.jsonl").read_bytes()
-    assert Path("ai/rag/data/kb_excluded.jsonl").read_bytes() == (tmp_path / "kb_excluded.jsonl").read_bytes()
+    assert (
+        Path("ai/SOP_Compliance_RAG_Agent/semantic_search/data/kb_chunks.jsonl")
+        .read_bytes()
+        .replace(b"\r\n", b"\n")
+        == (tmp_path / "kb_chunks.jsonl").read_bytes().replace(b"\r\n", b"\n")
+    )
+    assert (
+        Path("ai/SOP_Compliance_RAG_Agent/semantic_search/data/kb_excluded.jsonl")
+        .read_bytes()
+        .replace(b"\r\n", b"\n")
+        == (tmp_path / "kb_excluded.jsonl").read_bytes().replace(b"\r\n", b"\n")
+    )

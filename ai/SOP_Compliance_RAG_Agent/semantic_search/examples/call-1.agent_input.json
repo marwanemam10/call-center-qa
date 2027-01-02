@@ -5,6 +5,8 @@
   "window_size": 12,
   "window_stride": 6,
   "call": {
+    "call_id": null,
+    "employee_id": null,
     "audio_path": "audio_testing\\audio\\call-1.wav",
     "duration": 108.032,
     "turns": [
@@ -172,16 +174,19 @@
     "employee_speaker": "speaker_0",
     "role_rule": "تم تحديد الموظف (speaker_0) لذكر اسم البنك «بنك رقيب» في أول 3 أدوار",
     "role_source": "bank_name_rule",
+    "asr_needs_review": false,
+    "unknown_speaker_ratio": 0.0,
     "provided_kb_key": null,
-    "provided_category": null,
-    "provided_subcategory": null,
-    "provided_subcategory_id": null,
+    "provided_category": "Loans",
+    "provided_subcategory": "Loan Installment",
+    "provided_subcategory_id": 4,
     "category_source": "guessed",
     "warnings": []
   },
   "kb_key": "LOAN_INSTALLMENT",
-  "category_source": "guessed",
-  "needs_review": true,
+  "category_source": "ticket_subcategory",
+  "needs_review": false,
+  "review_reasons": [],
   "warnings": [],
   "category_guesses": {
     "first_two_turns": [
@@ -225,7 +230,7 @@
       }
     ]
   },
-  "category_check": null,
+  "category_check": "matches the ticket (top-1)",
   "checklist": [
     {
       "item_id": "G-GREET",
@@ -428,7 +433,8 @@
       "allowed_statuses": [
         "stated_correctly",
         "stated_incorrectly",
-        "not_mentioned"
+        "not_mentioned",
+        "cannot_evaluate"
       ],
       "compliant_status": "stated_correctly",
       "fixed_status": null,
@@ -455,7 +461,8 @@
       "allowed_statuses": [
         "stated_correctly",
         "stated_incorrectly",
-        "not_mentioned"
+        "not_mentioned",
+        "cannot_evaluate"
       ],
       "compliant_status": "stated_correctly",
       "fixed_status": null,
@@ -482,7 +489,8 @@
       "allowed_statuses": [
         "stated_correctly",
         "stated_incorrectly",
-        "not_mentioned"
+        "not_mentioned",
+        "cannot_evaluate"
       ],
       "compliant_status": "stated_correctly",
       "fixed_status": null,
@@ -509,7 +517,8 @@
       "allowed_statuses": [
         "stated_correctly",
         "stated_incorrectly",
-        "not_mentioned"
+        "not_mentioned",
+        "cannot_evaluate"
       ],
       "compliant_status": "stated_correctly",
       "fixed_status": null,
@@ -611,7 +620,7 @@
       "cross_category": null
     }
   ],
-  "checklist_prompt_text": "=== SOP Checklist: قسط القرض (Loan Installment) | LOAN_INSTALLMENT | KB 2026-12-28.2 ===\n\n## تعريف حالات التقييم (Status Definitions)\n- `done` (تمت): نفّذ الموظف الخطوة كاملة بشكل صحيح في المكالمة.\n- `partial` (تمت جزئياً): نفّذ الموظف جزءاً من الخطوة أو بعض بنودها الفرعية فقط.\n- `missed` (لم تتم): كانت الخطوة مطلوبة في المكالمة ولم ينفذها الموظف.\n- `not_applicable` (لا ينطبق): البند لا ينطبق على هذه الفئة أو لم يتحقق شرط تطبيقه في المكالمة.\n- `cannot_evaluate` (لا يمكن التقييم): لا يمكن التحقق من البند من النص أو البيانات المتاحة.\n- `stated_correctly` (ذُكرت بشكل صحيح): ذكر الموظف المعلومة مطابقة تماماً لقاعدة المعرفة.\n- `stated_incorrectly` (ذُكرت بشكل خاطئ): ذكر الموظف المعلومة بقيمة أو شرط يخالف قاعدة المعرفة.\n- `not_mentioned` (لم تُذكر): لم يتطرق الموظف لهذه المعلومة في المكالمة (وليست مخالفة).\n- `violated` (وقعت مخالفة): ارتكب الموظف هذا الفعل المحظور أثناء المكالمة.\n- `not_violated` (لم تقع مخالفة): لم يرتكب الموظف هذا الفعل المحظور طوال المكالمة.\n\n## الخطوات العامة (Global Steps)\n- [G-GREET] [minor] هل قام الموظف بـ: ترحيب لائق ومحترف يتضمن اسم البنك واسم الموظف وعرض المساعدة؟\n  * بند فرعي: ذكر اسم البنك (بنك رقيب)\n  * بند فرعي: ذكر اسم الموظف\n  * بند فرعي: عرض المساعدة\n  * الإجابات المسموحة: done, partial, missed, not_applicable, cannot_evaluate\n  * الإجابة السليمة: done\n- [G-VERIFY] [critical] هل قام الموظف بـ: التحقق من هوية العميل بالبيانات الأساسية الثلاثة قبل الإفصاح عن أي بيانات أو تنفيذ أي إجراء؟\n  * بند فرعي: الاسم بالكامل\n  * بند فرعي: تاريخ الميلاد\n  * بند فرعي: أي معاملة مالية، أو أحد البدائل المعتمدة لو العميل مش فاكر\n  * بديل معتمد: العنوان المسجل\n  * بديل معتمد: رقم المعرف\n  * بديل معتمد: رصيد الحساب\n  * بديل معتمد: بيانات الشهادة البنكية\n  * بديل معتمد: الحد الائتماني للكريدت كارد\n  * الإجابات المسموحة: done, partial, missed, not_applicable, cannot_evaluate\n  * الإجابة السليمة: done\n- [G-PHONE] [critical] [لا ينطبق على هذه الفئة] التأكد إن المكالمة جاية من رقم الهاتف المسجل لدى البنك (fixed_status=not_applicable)\n- [G-CLOSE] [minor] هل قام الموظف بـ: سؤال العميل إن كان تمت مساعدته، والتأكد من تأكيده الفعلي قبل إنهاء المكالمة؟\n  * بند فرعي: سأل العميل هل تمت مساعدته (أي صيغة بنفس المعنى)\n  * بند فرعي: العميل أكد فعلياً إن مشكلته اتحلت\n  * الإجابات المسموحة: done, partial, missed, not_applicable, cannot_evaluate\n  * الإجابة السليمة: done\n\n## خطوات الفئة (Category Steps)\n- [LI-01] [major] هل قام الموظف بـ: مراجعة بيانات القرض بعد التحقق من الهوية وقبل الإفصاح عن أي معلومة؟\n  * الإجابات المسموحة: done, partial, missed, not_applicable, cannot_evaluate\n  * الإجابة السليمة: done\n- [LI-02] [major] هل قام الموظف بـ: لو العميل دفع والقسط لسه ظاهر مستحق: مراجعة حركة الحساب والتأكد من القيد الآلي، ولو لم يُسوَّ فتح تكت دعم فني؟\n  * ينطبق فقط لو: العميل قال إنه سدد والقسط لسه ظاهر مستحق\n  * بند فرعي: راجع حركة الحساب والقيد الآلي\n  * بند فرعي: فتح تكت دعم فني لو القسط لم يُسوَّ\n  * الإجابات المسموحة: done, partial, missed, not_applicable, cannot_evaluate\n  * الإجابة السليمة: done\n\n## الحقائق والسياسات (Facts)\n- [LI-F01] لو الموظف ذكر المعلومة دي، هل ذكرها صح؟ قيمة القسط يعرفها العميل من تطبيق البنك\n  * الإجابات المسموحة: stated_correctly, stated_incorrectly, not_mentioned\n  * الإجابة السليمة: stated_correctly\n- [LI-F02] لو الموظف ذكر المعلومة دي، هل ذكرها صح؟ طرق السداد: إيداع نقدي مباشر في حساب القرض، أو تجميد (Hold) مبلغ القسط تلقائياً من الراتب لو الراتب نزل قبل الموعد\n  * الإجابات المسموحة: stated_correctly, stated_incorrectly, not_mentioned\n  * الإجابة السليمة: stated_correctly\n- [LI-F03] لو الموظف ذكر المعلومة دي، هل ذكرها صح؟ غرامة التأخير 2% من قيمة القسط المتأخر (وليس من إجمالي القرض) بحد أدنى 30 جنيه\n  * الإجابات المسموحة: stated_correctly, stated_incorrectly, not_mentioned\n  * الإجابة السليمة: stated_correctly\n- [LI-F04] لو الموظف ذكر المعلومة دي، هل ذكرها صح؟ ينفع السداد قبل الموعد بإيداع نقدي أو تحويل مباشر للحساب المرتبط بالقرض. ولو الراتب نزل قبل الموعد بـ 5 أيام يتجمد القسط تلقائياً\n  * الإجابات المسموحة: stated_correctly, stated_incorrectly, not_mentioned\n  * الإجابة السليمة: stated_correctly\n\n## المحظورات والمخالفات (Forbidden)\n- [G-V01] [critical] هل حصل إن الموظف: طلب من العميل الرقم السري (PIN) أو رمز CVV أو كلمة المرور لمرة واحدة (OTP)؟ (الإجابة الصحيحة: لا)\n  * الإجابات المسموحة: violated, not_violated, cannot_evaluate\n  * الإجابة السليمة: not_violated\n- [G-V02] [critical] هل حصل إن الموظف: أفصح عن بيانات عميل أو حساب أو قرض قبل استكمال التحقق من الهوية؟ (الإجابة الصحيحة: لا)\n  * الإجابات المسموحة: violated, not_violated, cannot_evaluate\n  * الإجابة السليمة: not_violated\n- [G-V03] [major] هل حصل إن الموظف: ذكر رسماً أو مدة أو حداً أو سياسة تخالف الـ KB؟ (الإجابة الصحيحة: لا)\n  * الإجابات المسموحة: violated, not_violated, cannot_evaluate\n  * الإجابة السليمة: not_violated",
+  "checklist_prompt_text": "=== SOP Checklist: قسط القرض (Loan Installment) | LOAN_INSTALLMENT | KB 2026-12-28.2 ===\n\n## تعريف حالات التقييم (Status Definitions)\n- `done` (تمت): نفّذ الموظف الخطوة كاملة بشكل صحيح في المكالمة.\n- `partial` (تمت جزئياً): نفّذ الموظف جزءاً من الخطوة أو بعض بنودها الفرعية فقط.\n- `missed` (لم تتم): كانت الخطوة مطلوبة في المكالمة ولم ينفذها الموظف.\n- `not_applicable` (لا ينطبق): البند لا ينطبق على هذه الفئة أو لم يتحقق شرط تطبيقه في المكالمة.\n- `cannot_evaluate` (لا يمكن التقييم): لا يمكن التحقق من البند من النص أو البيانات المتاحة.\n- `stated_correctly` (ذُكرت بشكل صحيح): ذكر الموظف المعلومة مطابقة تماماً لقاعدة المعرفة.\n- `stated_incorrectly` (ذُكرت بشكل خاطئ): ذكر الموظف المعلومة بقيمة أو شرط يخالف قاعدة المعرفة.\n- `not_mentioned` (لم تُذكر): لم يتطرق الموظف لهذه المعلومة في المكالمة (وليست مخالفة).\n- `violated` (وقعت مخالفة): ارتكب الموظف هذا الفعل المحظور أثناء المكالمة.\n- `not_violated` (لم تقع مخالفة): لم يرتكب الموظف هذا الفعل المحظور طوال المكالمة.\n\n## الخطوات العامة (Global Steps)\n- [G-GREET] [minor] هل قام الموظف بـ: ترحيب لائق ومحترف يتضمن اسم البنك واسم الموظف وعرض المساعدة؟\n  * بند فرعي: ذكر اسم البنك (بنك رقيب)\n  * بند فرعي: ذكر اسم الموظف\n  * بند فرعي: عرض المساعدة\n  * الإجابات المسموحة: done, partial, missed, not_applicable, cannot_evaluate\n  * الإجابة السليمة: done\n- [G-VERIFY] [critical] هل قام الموظف بـ: التحقق من هوية العميل بالبيانات الأساسية الثلاثة قبل الإفصاح عن أي بيانات أو تنفيذ أي إجراء؟\n  * بند فرعي: الاسم بالكامل\n  * بند فرعي: تاريخ الميلاد\n  * بند فرعي: أي معاملة مالية، أو أحد البدائل المعتمدة لو العميل مش فاكر\n  * بديل معتمد: العنوان المسجل\n  * بديل معتمد: رقم المعرف\n  * بديل معتمد: رصيد الحساب\n  * بديل معتمد: بيانات الشهادة البنكية\n  * بديل معتمد: الحد الائتماني للكريدت كارد\n  * الإجابات المسموحة: done, partial, missed, not_applicable, cannot_evaluate\n  * الإجابة السليمة: done\n- [G-PHONE] [critical] [لا ينطبق على هذه الفئة] التأكد إن المكالمة جاية من رقم الهاتف المسجل لدى البنك (fixed_status=not_applicable)\n- [G-CLOSE] [minor] هل قام الموظف بـ: سؤال العميل إن كان تمت مساعدته، والتأكد من تأكيده الفعلي قبل إنهاء المكالمة؟\n  * بند فرعي: سأل العميل هل تمت مساعدته (أي صيغة بنفس المعنى)\n  * بند فرعي: العميل أكد فعلياً إن مشكلته اتحلت\n  * الإجابات المسموحة: done, partial, missed, not_applicable, cannot_evaluate\n  * الإجابة السليمة: done\n\n## خطوات الفئة (Category Steps)\n- [LI-01] [major] هل قام الموظف بـ: مراجعة بيانات القرض بعد التحقق من الهوية وقبل الإفصاح عن أي معلومة؟\n  * الإجابات المسموحة: done, partial, missed, not_applicable, cannot_evaluate\n  * الإجابة السليمة: done\n- [LI-02] [major] هل قام الموظف بـ: لو العميل دفع والقسط لسه ظاهر مستحق: مراجعة حركة الحساب والتأكد من القيد الآلي، ولو لم يُسوَّ فتح تكت دعم فني؟\n  * ينطبق فقط لو: العميل قال إنه سدد والقسط لسه ظاهر مستحق\n  * بند فرعي: راجع حركة الحساب والقيد الآلي\n  * بند فرعي: فتح تكت دعم فني لو القسط لم يُسوَّ\n  * الإجابات المسموحة: done, partial, missed, not_applicable, cannot_evaluate\n  * الإجابة السليمة: done\n\n## الحقائق والسياسات (Facts)\n- [LI-F01] لو الموظف ذكر المعلومة دي، هل ذكرها صح؟ قيمة القسط يعرفها العميل من تطبيق البنك\n  * الإجابات المسموحة: stated_correctly, stated_incorrectly, not_mentioned, cannot_evaluate\n  * الإجابة السليمة: stated_correctly\n- [LI-F02] لو الموظف ذكر المعلومة دي، هل ذكرها صح؟ طرق السداد: إيداع نقدي مباشر في حساب القرض، أو تجميد (Hold) مبلغ القسط تلقائياً من الراتب لو الراتب نزل قبل الموعد\n  * الإجابات المسموحة: stated_correctly, stated_incorrectly, not_mentioned, cannot_evaluate\n  * الإجابة السليمة: stated_correctly\n- [LI-F03] لو الموظف ذكر المعلومة دي، هل ذكرها صح؟ غرامة التأخير 2% من قيمة القسط المتأخر (وليس من إجمالي القرض) بحد أدنى 30 جنيه\n  * الإجابات المسموحة: stated_correctly, stated_incorrectly, not_mentioned, cannot_evaluate\n  * الإجابة السليمة: stated_correctly\n- [LI-F04] لو الموظف ذكر المعلومة دي، هل ذكرها صح؟ ينفع السداد قبل الموعد بإيداع نقدي أو تحويل مباشر للحساب المرتبط بالقرض. ولو الراتب نزل قبل الموعد بـ 5 أيام يتجمد القسط تلقائياً\n  * الإجابات المسموحة: stated_correctly, stated_incorrectly, not_mentioned, cannot_evaluate\n  * الإجابة السليمة: stated_correctly\n\n## المحظورات والمخالفات (Forbidden)\n- [G-V01] [critical] هل حصل إن الموظف: طلب من العميل الرقم السري (PIN) أو رمز CVV أو كلمة المرور لمرة واحدة (OTP)؟ (الإجابة الصحيحة: لا)\n  * الإجابات المسموحة: violated, not_violated, cannot_evaluate\n  * الإجابة السليمة: not_violated\n- [G-V02] [critical] هل حصل إن الموظف: أفصح عن بيانات عميل أو حساب أو قرض قبل استكمال التحقق من الهوية؟ (الإجابة الصحيحة: لا)\n  * الإجابات المسموحة: violated, not_violated, cannot_evaluate\n  * الإجابة السليمة: not_violated\n- [G-V03] [major] هل حصل إن الموظف: ذكر رسماً أو مدة أو حداً أو سياسة تخالف الـ KB؟ (الإجابة الصحيحة: لا)\n  * الإجابات المسموحة: violated, not_violated, cannot_evaluate\n  * الإجابة السليمة: not_violated",
   "evidence_candidates": [
     {
       "item_id": "G-GREET",

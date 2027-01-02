@@ -1,15 +1,15 @@
-category_name,subcategory_name,subcategory_name_ar,kb_key,avg_duration_min,target_duration_min
-Loans,Loan Installment,قسط القرض,LOAN_INSTALLMENT,5٫,4.5
-Loans,Loan Clearance,مخالصة القرض,LOAN_CLEARANCE,5٫,4.5
-Loans,Installment Due Date,ميعاد قسط القرض,LOAN_INSTALLMENT_DUE_DATE,5٫,4٫
-Loans,Loan Requirements,الأوراق المطلوبة للقرض,LOAN_REQUIREMENTS,5٫,5٫
-Cards,Card Activation,تفعيل الكارت,CARD_ACTIVATION,3٫,6٫
-Cards,Card Issuance,إصدار كارت جديد,CARD_ISSUANCE,5٫,8.5
-Cards,Lost / Stolen Card,إيقاف كارت مسروق,CARD_LOST_STOLEN,5٫,8.5
-Cards,ATM Withdrawal,سحب ATM بالكارت,ATM_WITHDRAWAL,6٫,6.5
-Cards,Incorrect PIN Attempts,إدخال الباسورد غلط,CARD_PIN_ATTEMPTS,5٫,6٫
-Credit Cards,Credit Card Outstanding Balance,مديونية الكريدت كارد,CC_OUTSTANDING_BALANCE,5٫,8.5
-Credit Cards,Credit Card Payment Due Date,ميعاد سداد مديونية الكريدت كارد,CC_PAYMENT_DUE_DATE,4٫,3.5
-Accounts,Account Opening,فتح حساب بنكي,ACCOUNT_OPENING,3٫,3٫
-ATM Issues,Cash Not Dispensed,الماكينة مطلعتش الفلوس,ATM_CASH_NOT_DISPENSED,6٫,6.5
-ATM Issues,Cash Deposit Not Reflected,إيداع ومظهرش في الحساب,ATM_DEPOSIT_NOT_REFLECTED,6٫,6.5
+subcategory_id,category_id,category_name,subcategory_name,subcategory_name_ar,kb_key,avg_duration_min,target_duration_min
+1,1,Loans,Loan Requirements,الأوراق المطلوبة للقرض,LOAN_REQUIREMENTS,5.00,5.00
+2,1,Loans,Installment Due Date,ميعاد قسط القرض,LOAN_INSTALLMENT_DUE_DATE,5.00,4.00
+3,1,Loans,Loan Clearance,مخالصة القرض,LOAN_CLEARANCE,5.00,4.50
+4,1,Loans,Loan Installment,قسط القرض,LOAN_INSTALLMENT,5.00,4.50
+5,2,Cards,Incorrect PIN Attempts,إدخال الباسورد غلط,CARD_PIN_ATTEMPTS,5.00,6.00
+6,2,Cards,ATM Withdrawal,سحب ATM بالكارت,ATM_WITHDRAWAL,6.00,6.50
+7,2,Cards,Lost / Stolen Card,إيقاف كارت مسروق,CARD_LOST_STOLEN,5.00,8.50
+8,2,Cards,Card Issuance,إصدار كارت جديد,CARD_ISSUANCE,5.00,8.50
+9,2,Cards,Card Activation,تفعيل الكارت,CARD_ACTIVATION,3.00,6.00
+10,3,Credit Cards,Credit Card Payment Due Date,ميعاد سداد مديونية الكريدت كارد,CC_PAYMENT_DUE_DATE,4.00,3.50
+11,3,Credit Cards,Credit Card Outstanding Balance,مديونية الكريدت كارد,CC_OUTSTANDING_BALANCE,5.00,8.50
+12,4,Accounts,Account Opening,فتح حساب بنكي,ACCOUNT_OPENING,3.00,3.00
+13,5,ATM Issues,Cash Deposit Not Reflected,إيداع ومظهرش في الحساب,ATM_DEPOSIT_NOT_REFLECTED,6.00,6.50
+14,5,ATM Issues,Cash Not Dispensed,الماكينة مطلعتش الفلوس,ATM_CASH_NOT_DISPENSED,6.00,6.50

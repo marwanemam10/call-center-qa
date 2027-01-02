@@ -10,14 +10,16 @@ from pydantic import BaseModel, Field
 from ai.SOP_Compliance_RAG_Agent.semantic_search.call_analysis import normalize_arabic
 from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import load_kb
 
-DEFAULT_TAXONOMY_PATH = Path("ai/kb/seed_ticket_taxonomy.csv")
-DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_TAXONOMY_PATH = _REPO_ROOT / "ai" / "kb" / "seed_ticket_taxonomy.csv"
+DEFAULT_KB_PATH = _REPO_ROOT / "ai" / "kb" / "raqeeb_kb.yaml"
 
 
 class TaxonomyEntry(BaseModel):
     """Single subcategory mapping entry."""
 
     subcategory_id: int
+    category_id: int | None = None
     category_name: str
     subcategory_name: str
     subcategory_name_ar: str
@@ -26,7 +28,14 @@ class TaxonomyEntry(BaseModel):
 
 
 class TaxonomyStore(Protocol):
-    """Interface so CSVTaxonomy can later be replaced by a DB-backed store."""
+    """Interface so CSVTaxonomy can later be replaced by a DB-backed store.
+
+    IMPORTANT: ``seed_ticket_taxonomy.csv`` ``subcategory_id`` values must equal
+    the DB ``ticket_subcategories`` IDs.
+    TODO(db-taxonomy): When DB access is available from this package, implement a
+    DB-backed ``TaxonomyStore`` that reads ``ticket_subcategories`` (preferring
+    its ``kb_key`` column if present) instead of ``seed_ticket_taxonomy.csv``.
+    """
 
     def entries(self) -> list[TaxonomyEntry]:
         """Return all taxonomy entries."""
@@ -52,10 +61,12 @@ class CSVTaxonomy:
         with csv_path.open("r", encoding="utf-8") as f:
             for idx, row in enumerate(csv.DictReader(f), start=1):
                 sid = int(row["subcategory_id"]) if row.get("subcategory_id") else idx
+                cid = int(row["category_id"]) if row.get("category_id") else None
                 kb_key = str(row["kb_key"]).strip()
                 rows.append(
                     TaxonomyEntry(
                         subcategory_id=sid,
+                        category_id=cid,
                         category_name=str(row["category_name"]).strip(),
                         subcategory_name=str(row["subcategory_name"]).strip(),
                         subcategory_name_ar=str(row["subcategory_name_ar"]).strip(),
@@ -87,14 +98,19 @@ def list_categories(taxonomy: TaxonomyStore | None = None) -> list[str]:
 
 
 def list_subcategories(
-    category_name: str | None = None,
+    category_name: int | str | None = None,
     taxonomy: TaxonomyStore | None = None,
 ) -> list[TaxonomyEntry]:
-    """Return taxonomy entries, optionally filtered by category_name (case-insensitive)."""
+    """Return taxonomy entries, optionally filtered by category_id or category_name."""
     entries = _get_store(taxonomy).entries()
     if category_name is None:
         return entries
-    target = _norm(category_name)
+    if isinstance(category_name, int) or (
+        isinstance(category_name, str) and category_name.strip().isdigit()
+    ):
+        target_cid = int(category_name)
+        return [e for e in entries if e.category_id == target_cid]
+    target = _norm(str(category_name))
     return [e for e in entries if _norm(e.category_name) == target]
 
 
@@ -124,10 +140,10 @@ def resolve_subcategory(
 
 
 def kb_keys_for_category(
-    category_name: str,
+    category_name: int | str,
     taxonomy: TaxonomyStore | None = None,
 ) -> list[str]:
-    """Return all kb_keys belonging to `category_name` (case-insensitive)."""
+    """Return all kb_keys belonging to `category_name` (category_id or case-insensitive name)."""
     return [e.kb_key for e in list_subcategories(category_name, taxonomy=taxonomy)]
 
 

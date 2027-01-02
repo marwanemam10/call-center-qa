@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput
 
-EXAMPLES_DIR = Path("ai/rag/examples")
+EXAMPLES_DIR = Path("ai/SOP_Compliance_RAG_Agent/semantic_search/examples")
 
 
 def test_agent_input_schema_matches_model():

@@ -6,10 +6,12 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from ai.SOP_Compliance_RAG_Agent.semantic_search.statuses import ALLOWED_STATUSES
+
 EvalStatus = Literal["evaluated", "needs_review", "cannot_evaluate"]
 ItemGroup = Literal["step", "fact", "forbidden"]
 StepStatus = Literal["done", "partial", "missed", "not_applicable", "cannot_evaluate"]
-FactStatus = Literal["stated_correctly", "stated_incorrectly", "not_mentioned"]
+FactStatus = Literal["stated_correctly", "stated_incorrectly", "not_mentioned", "cannot_evaluate"]
 ForbiddenStatus = Literal["violated", "not_violated", "cannot_evaluate"]
 ItemStatus = StepStatus | FactStatus | ForbiddenStatus
 SpeakerRole = Literal["employee", "customer"]
@@ -17,9 +19,7 @@ SpeakerRole = Literal["employee", "customer"]
 PROMPT_VERSION = "v1"
 
 ALLOWED_GROUP_STATUSES: dict[ItemGroup, set[str]] = {
-    "step": {"done", "partial", "missed", "not_applicable", "cannot_evaluate"},
-    "fact": {"stated_correctly", "stated_incorrectly", "not_mentioned"},
-    "forbidden": {"violated", "not_violated", "cannot_evaluate"},
+    group: set(statuses) for group, statuses in ALLOWED_STATUSES.items()  # type: ignore[misc]
 }
 
 
@@ -114,6 +114,7 @@ class ComplianceResult(BaseModel):
     """Final verified Agent 1 SOP Compliance output contract."""
 
     call_id: str
+    employee_id: str | None = None
     kb_key: str
     kb_version: str
     model: str
