@@ -1,14 +1,15 @@
 from datetime import datetime
-from typing import Literal
-
+from typing import Literal, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.call import AgentSummary
 
 AnalysisRunStatusLiteral = Literal["pending", "processing", "completed", "failed"]
 SentimentLiteral = Literal["positive", "neutral", "negative"]
+TicketValidationStatusLiteral = Literal["consistent", "inconsistent", "needs_review"]
 QCReviewStatusLiteral = Literal["pending_review", "under_review", "reviewed"]
 PipelineStageStatusLiteral = Literal["waiting", "running", "completed", "failed"]
+
 
 
 class CallCodeRef(BaseModel):
@@ -26,7 +27,8 @@ class ComplianceResultRead(BaseModel):
 class TicketValidationResultRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    is_ticket_consistent: bool
+    status: TicketValidationStatusLiteral
+    details: dict[str, Any]
     explanation: str
 
 

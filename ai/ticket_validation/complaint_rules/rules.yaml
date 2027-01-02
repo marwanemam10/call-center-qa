@@ -1,0 +1,103 @@
+# ai/ticket_validation/complaint_rules/rules.yaml
+#
+# Mandatory complaint cases from the KB. A matched rule means the ticket must have
+# is_complaint = true, even if the customer never asked for a complaint.
+# An explicit customer request is detected separately and is not listed here.
+#
+# The LLM marks each condition: met | not_met | unknown (with evidence).
+# Python decides the rule result:
+#   any "applies_when" condition not "met"      -> not_matched
+#   all "requires" conditions met (or none)     -> matched
+#   any "requires" condition "not_met"          -> not_matched
+#   otherwise                                   -> undetermined
+#
+# evidence_from: customer | agent | any  (who must have said the supporting quote)
+
+version: "1.0"
+mandatory_rules_complete: true
+
+rules:
+
+  - id: atm_cash_not_dispensed
+    name: "ATM did not dispense cash"
+    enabled: true
+    applies_when:
+      - id: cash_not_received
+        evidence_from: any
+        text: "The customer tried to withdraw cash from an ATM and did not receive the money."
+    requires:
+      - id: amount_debited
+        evidence_from: any
+        text: >
+          The amount was actually debited from the account. A pending amount that is
+          waiting to reverse on its own (3 working days) is NOT debited.
+
+  - id: cash_deposit_not_reflected
+    name: "Cash deposit not reflected in the account"
+    enabled: true
+    applies_when:
+      - id: cash_deposit_missing
+        evidence_from: any
+        text: >
+          The customer made a CASH deposit and reports that it does not appear in the
+          account. Transfers and cheques do not count.
+    requires:
+      - id: not_on_system
+        evidence_from: agent
+        text: >
+          The agent's check shows the amount is not on the system.
+          If the agent finds it already credited, this is not_met.
+
+  - id: card_lost_with_unknown_transactions
+    name: "Lost or stolen card with unrecognized transactions"
+    enabled: true
+    applies_when:
+      - id: card_lost_or_stolen
+        evidence_from: any
+        text: "The customer's card is lost or stolen."
+      - id: unknown_transaction
+        evidence_from: customer
+        text: >
+          The customer says there is a withdrawal or purchase on this card that they did
+          not make. Only fearing that someone might use the card does NOT count.
+    requires: []
+
+  - id: credit_card_transaction_dispute
+    name: "Unrecognized credit card transaction dispute"
+    enabled: true
+    applies_when:
+      - id: is_credit_card
+        evidence_from: any
+        text: "The disputed transaction is on a credit card, not a debit card."
+      - id: transaction_disputed
+        evidence_from: customer
+        text: >
+          The customer says they did not make a specific transaction and disputes it.
+          Only asking what a transaction is does NOT count.
+    requires: []
+
+  - id: loan_installment_paid_still_due
+    name: "Paid loan installment still shown as due"
+    enabled: true
+    applies_when:
+      - id: paid_but_shows_due
+        evidence_from: customer
+        text: "The customer says a loan installment was paid but still appears as due."
+    requires:
+      - id: unsettled_after_check
+        evidence_from: agent
+        text: >
+          After checking the account, the agent finds the payment was not settled.
+          If the agent finds it settled, this is not_met.
+
+  - id: atm_card_retained_fee_objection
+    name: "Card retained by the bank's ATM with a fee objection"
+    enabled: true
+    applies_when:
+      - id: retained_by_bank_atm
+        evidence_from: any
+        text: "The card was retained by an ATM belonging to this bank, not another bank."
+      - id: objects_to_replacement_fee
+        evidence_from: customer
+        text: "The customer objects to the replacement card fee or asks for it to be waived."
+    requires: []
