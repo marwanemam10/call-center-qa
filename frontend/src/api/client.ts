@@ -11,6 +11,26 @@ export interface TokenPair {
   token_type: string;
 }
 
+interface PageMeta {
+  page: number;
+  limit: number;
+  totalItems: number;
+  totalPages: number;
+}
+
+/** Success envelope around every `/api/v1` body; `meta` is set on paginated lists only. */
+interface ApiEnvelope<T> {
+  success: boolean;
+  message: string;
+  data: T;
+  meta: PageMeta | null;
+}
+
+export interface Page<T> {
+  items: T[];
+  meta: PageMeta;
+}
+
 /** `status` is 0 when the server could not be reached at all. */
 export class ApiError extends Error {
   readonly status: number;
@@ -29,12 +49,12 @@ interface RequestOptions {
   body?: unknown;
 }
 
-/** One request to `/api/v1`, without any session handling. */
-export async function rawRequest<T>(
+/** Send one request and return the response once it is known to be successful. */
+async function send(
   path: string,
   { method = 'GET', body }: RequestOptions = {},
   accessToken?: string,
-): Promise<T> {
+): Promise<Response> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -51,15 +71,27 @@ export async function rawRequest<T>(
   }
 
   if (!response.ok) {
-    // Backend error contract: {"error": {"code", "message", "details", "request_id"}}
-    const error = (await response.json().catch(() => null))?.error;
+    // Backend error contract: {"message", "error": {"code", "details", "request_id"}, ...}
+    const failure = await response.json().catch(() => null);
     throw new ApiError(
       response.status,
-      error?.code ?? 'HTTP_ERROR',
-      error?.message ?? `Request failed (${response.status}).`,
+      failure?.error?.code ?? 'HTTP_ERROR',
+      failure?.message ?? `Request failed (${response.status}).`,
     );
   }
-  return (response.status === 204 ? undefined : await response.json()) as T;
+  return response;
+}
+
+/** One request to `/api/v1`, without any session handling. Resolves to the envelope's `data`. */
+export async function rawRequest<T>(
+  path: string,
+  options?: RequestOptions,
+  accessToken?: string,
+): Promise<T> {
+  const response = await send(path, options, accessToken);
+  // 204 responses have no envelope.
+  if (response.status === 204) return undefined as T;
+  return ((await response.json()) as ApiEnvelope<T>).data;
 }
 
 let onSessionExpired: () => void = () => {};
@@ -100,13 +132,13 @@ async function refreshAccessToken(): Promise<string> {
   }
 }
 
-/** Authenticated request; renews an expired access token once and retries. */
-export async function apiRequest<T>(path: string, options?: RequestOptions): Promise<T> {
+/** Run a request with the session's token; renews an expired one once and retries. */
+async function withSession<T>(request: (accessToken: string) => Promise<T>): Promise<T> {
   const session = getSession();
   if (!session) throw sessionExpired();
 
   try {
-    return await rawRequest<T>(path, options, session.accessToken);
+    return await request(session.accessToken);
   } catch (err) {
     if (!(err instanceof ApiError) || err.status !== 401) throw err;
   }
@@ -115,5 +147,19 @@ export async function apiRequest<T>(path: string, options?: RequestOptions): Pro
   pendingRefresh ??= refreshAccessToken().finally(() => {
     pendingRefresh = null;
   });
-  return rawRequest<T>(path, options, await pendingRefresh);
+  return request(await pendingRefresh);
+}
+
+/** Authenticated request; resolves to the envelope's `data`. */
+export function apiRequest<T>(path: string, options?: RequestOptions): Promise<T> {
+  return withSession((accessToken) => rawRequest<T>(path, options, accessToken));
+}
+
+/** Authenticated GET of a paginated list, keeping its `meta`. */
+export function apiPageRequest<T>(path: string): Promise<Page<T>> {
+  return withSession(async (accessToken) => {
+    const response = await send(path, {}, accessToken);
+    const { data, meta } = (await response.json()) as ApiEnvelope<T[]> & { meta: PageMeta };
+    return { items: data, meta };
+  });
 }
