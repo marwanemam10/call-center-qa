@@ -246,7 +246,7 @@ final.json
 cli/
 
 # RAQEEB RAG
-!ai/rag/data/
-ai/rag/data/index/
+!ai/SOP_Compliance_RAG_Agent/semantic_search/data/
+ai/SOP_Compliance_RAG_Agent/semantic_search/data/index/
 .cache/
 ai/SOP_Compliance_RAG_Agent/sop_compliance/logs/

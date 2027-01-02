@@ -10,8 +10,9 @@ from pydantic import BaseModel, Field
 from ai.SOP_Compliance_RAG_Agent.semantic_search.call_analysis import normalize_arabic
 from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import load_kb
 
-DEFAULT_TAXONOMY_PATH = Path("ai/kb/seed_ticket_taxonomy.csv")
-DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFAULT_TAXONOMY_PATH = _REPO_ROOT / "ai" / "kb" / "seed_ticket_taxonomy.csv"
+DEFAULT_KB_PATH = _REPO_ROOT / "ai" / "kb" / "raqeeb_kb.yaml"
 
 
 class TaxonomyEntry(BaseModel):

@@ -9,8 +9,8 @@ from ai.SOP_Compliance_RAG_Agent.semantic_search.index import KBIndex, build_ind
 from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput, prepare_agent_input
 from test_index import FakeEmbedder
 
-CALL_1_PATH = Path("ai/demo/samples/call-1.json")
-CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
+CALL_1_PATH = Path("ai/SOP_Compliance_RAG_Agent/demo/samples/call-1.json")
+CHUNKS_PATH = Path("ai/SOP_Compliance_RAG_Agent/semantic_search/data/kb_chunks.jsonl")
 
 
 def _make_index(tmp_path: Path) -> tuple[KBIndex, RAGConfig]:

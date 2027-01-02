@@ -18,8 +18,8 @@ from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import build_checklis
 from ai.SOP_Compliance_RAG_Agent.semantic_search.index import KBIndex, build_index
 from test_index import FakeEmbedder
 
-CALL_1_PATH = Path("ai/demo/samples/call-1.json")
-CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
+CALL_1_PATH = Path("ai/SOP_Compliance_RAG_Agent/demo/samples/call-1.json")
+CHUNKS_PATH = Path("ai/SOP_Compliance_RAG_Agent/semantic_search/data/kb_chunks.jsonl")
 KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
 
 
@@ -140,7 +140,7 @@ def test_guess_category_and_compare_expected(tmp_path: Path):
     assert all(g.kb_key != "GLOBAL" for g in guesses.first_two_turns)
 
     turn_facts = match_facts(call, index, selected_kb_key="LOAN_INSTALLMENT", top_n=5)
-    with Path("ai/demo/samples/call-1.expected.json").open("r", encoding="utf-8") as f:
+    with Path("ai/SOP_Compliance_RAG_Agent/demo/samples/call-1.expected.json").open("r", encoding="utf-8") as f:
         expected_data = json.load(f)
     checklist = build_checklist(get_sop_bundle("LOAN_INSTALLMENT", KB_PATH))
     evidences = match_evidence(checklist, call, embedder, top_n=2)

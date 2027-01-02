@@ -15,10 +15,11 @@ from dotenv import load_dotenv
 
 from ai.agents.models.audio_agents.Providers import PROVIDERS
 
+_PKG_ROOT = Path(__file__).resolve().parent
 DEFAULT_MODEL = PROVIDERS["deepinfra_embeddings"]["default_model"]
 DEFAULT_BACKEND = "deepinfra"
-DEFAULT_CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
-DEFAULT_INDEX_DIR = Path("ai/rag/data/index")
+DEFAULT_CHUNKS_PATH = _PKG_ROOT / "data" / "kb_chunks.jsonl"
+DEFAULT_INDEX_DIR = _PKG_ROOT / "data" / "index"
 DEFAULT_CACHE_DIR = DEFAULT_INDEX_DIR / "cache"
 
 
@@ -125,7 +126,7 @@ class DeepInfraEmbedder:
         query_prefix: str | None = None,
         passage_prefix: str | None = None,
     ) -> None:
-        repo_root = Path(__file__).resolve().parents[2]
+        repo_root = Path(__file__).resolve().parents[3]
         load_dotenv(repo_root / ".env", override=False)
         load_dotenv(repo_root / "backend" / ".env", override=False)
         cfg = PROVIDERS["deepinfra_embeddings"]

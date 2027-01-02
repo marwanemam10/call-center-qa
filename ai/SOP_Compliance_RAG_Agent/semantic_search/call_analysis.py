@@ -14,7 +14,7 @@ from ai.SOP_Compliance_RAG_Agent.semantic_search.checklist import ChecklistItem
 from ai.SOP_Compliance_RAG_Agent.semantic_search.chunker import load_kb
 from ai.SOP_Compliance_RAG_Agent.semantic_search.index import Embedder, KBIndex, l2_normalize
 
-DEFAULT_KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
+DEFAULT_KB_PATH = Path(__file__).resolve().parents[3] / "ai" / "kb" / "raqeeb_kb.yaml"
 DEFAULT_WINDOW_SIZE = int(os.environ.get("RAQEEB_WINDOW_SIZE", "12"))
 DEFAULT_WINDOW_STRIDE = int(os.environ.get("RAQEEB_WINDOW_STRIDE", "6"))
 EVIDENCE_DISCLAIMER = "جمل مشابهة، وليست حكماً نهائياً (Similar sentences, not a verdict)"

@@ -15,8 +15,8 @@ from ai.SOP_Compliance_RAG_Agent.semantic_search.index import load_chunks
 from test_index import FakeEmbedder
 
 KB_PATH = Path("ai/kb/raqeeb_kb.yaml")
-CHUNKS_PATH = Path("ai/rag/data/kb_chunks.jsonl")
-QUERIES_PATH = Path("ai/rag/eval/queries_ar.jsonl")
+CHUNKS_PATH = Path("ai/SOP_Compliance_RAG_Agent/semantic_search/data/kb_chunks.jsonl")
+QUERIES_PATH = Path("ai/SOP_Compliance_RAG_Agent/semantic_search/eval/queries_ar.jsonl")
 
 
 def test_eval_queries_structure_and_zero_leakage():

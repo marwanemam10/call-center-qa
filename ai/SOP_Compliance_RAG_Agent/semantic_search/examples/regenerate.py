@@ -1,4 +1,4 @@
-"""Regenerate deterministic Agent 1 reference artefacts under ai/rag/examples/."""
+"""Regenerate deterministic Agent 1 reference artefacts under semantic_search/examples/."""
 from __future__ import annotations
 
 import json
@@ -6,8 +6,9 @@ from pathlib import Path
 
 from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import AgentInput, prepare_agent_input
 
-DEFAULT_CALL_PATH = Path("ai/demo/samples/call-1.json")
-DEFAULT_OUT_DIR = Path("ai/rag/examples")
+_SOP_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_CALL_PATH = _SOP_ROOT / "demo" / "samples" / "call-1.json"
+DEFAULT_OUT_DIR = Path(__file__).resolve().parent
 
 
 def regenerate(
