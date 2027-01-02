@@ -32,6 +32,7 @@ class RAGConfig(BaseModel):
     window_stride: int = int(os.environ.get("RAQEEB_WINDOW_STRIDE", "6"))
     evidence_top_n: int = int(os.environ.get("RAQEEB_EVIDENCE_TOP_N", "2"))
     facts_top_n: int = int(os.environ.get("RAQEEB_FACTS_TOP_N", "5"))
+    conflict_top_k: int = int(os.environ.get("RAQEEB_CONFLICT_TOP_K", "3"))
 
     target_r3: float = 0.90
     target_route1: float = 0.80
@@ -47,4 +48,5 @@ def get_config() -> RAGConfig:
         window_stride=int(os.environ.get("RAQEEB_WINDOW_STRIDE", "6")),
         evidence_top_n=int(os.environ.get("RAQEEB_EVIDENCE_TOP_N", "2")),
         facts_top_n=int(os.environ.get("RAQEEB_FACTS_TOP_N", "5")),
+        conflict_top_k=int(os.environ.get("RAQEEB_CONFLICT_TOP_K", "3")),
     )

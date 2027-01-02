@@ -287,6 +287,8 @@ def main() -> None:
             chosen_path = st.selectbox("العينة", sample_calls, format_func=lambda p: p.name)
             raw_call_input = chosen_path
             exp_path = chosen_path.with_suffix(".expected.json")
+            if not exp_path.exists():
+                exp_path = chosen_path.parent / f"{chosen_path.name.split('.')[0]}.expected.json"
             if exp_path.exists():
                 expected_data = json.loads(exp_path.read_text(encoding="utf-8"))
         elif source_mode == "رفع ملف JSON":
@@ -309,8 +311,12 @@ def main() -> None:
 
             with st.expander("نص المكالمة", expanded=True):
                 for t in call_obj.turns:
-                    cls = "turn-emp" if t.role == "employee" else "turn-cust"
-                    label = "🎧 الموظف" if t.role == "employee" else "👤 العميل"
+                    if t.role == "employee":
+                        cls, label = "turn-emp", "🎧 الموظف"
+                    elif t.role == "customer":
+                        cls, label = "turn-cust", "👤 العميل"
+                    else:
+                        cls, label = "turn-cust", "❓ غير معروف"
                     st.markdown(
                         f"<div class='{cls}' dir='auto'><b>{label}</b> ({t.speaker}) "
                         f"[{t.start:.2f}s – {t.end:.2f}s]<br/>{html.escape(t.text)}</div>",
@@ -322,7 +328,12 @@ def main() -> None:
             else:
                 before = _cache_count()
                 pre_guesses = guess_category(call_obj, index, k=3)
-                cats = ["none"] + list_categories()
+                cats = list_categories()
+                default_cat_idx = (
+                    cats.index(call_obj.provided_category)
+                    if call_obj.provided_category in cats
+                    else 0
+                )
 
                 col_g, col_sel = st.columns(2)
                 with col_g:
@@ -330,21 +341,28 @@ def main() -> None:
                     for g in pre_guesses.first_two_turns:
                         st.write(f"- `{g.kb_key}` ({g.name_ar}): `{g.score:.3f}`")
                 with col_sel:
-                    sel_cat = st.selectbox("الفئة الرئيسية (Category)", cats, index=0)
-                    sub_entries = list_subcategories(None if sel_cat == "none" else sel_cat)
-                    sub_options = ["none"] + [
+                    sel_cat = st.selectbox("الفئة الرئيسية (Category) *", cats, index=default_cat_idx)
+                    sub_entries = list_subcategories(sel_cat)
+                    sub_options = [
                         f"{e.subcategory_name_ar} ({e.subcategory_name})" for e in sub_entries
                     ]
-                    sel_sub_label = st.selectbox("الفئة الفرعية (Subcategory)", sub_options, index=0)
-                    sel_sub = (
-                        None
-                        if sel_sub_label == "none"
-                        else sub_entries[sub_options.index(sel_sub_label) - 1].subcategory_name
+                    default_sub_idx = 0
+                    if call_obj.provided_subcategory:
+                        for i, e in enumerate(sub_entries):
+                            if call_obj.provided_subcategory in (
+                                e.subcategory_name,
+                                e.subcategory_name_ar,
+                            ):
+                                default_sub_idx = i
+                                break
+                    sel_sub_label = st.selectbox(
+                        "الفئة الفرعية (Subcategory) *", sub_options, index=default_sub_idx
                     )
+                    sel_sub = sub_entries[sub_options.index(sel_sub_label)].subcategory_name
 
                 agent_input = prepare_agent_input(
                     raw_call_input,
-                    category=None if sel_cat == "none" else sel_cat,
+                    category=sel_cat,
                     subcategory=sel_sub,
                     call_obj=call_obj,
                     index=index,
@@ -362,7 +380,7 @@ def main() -> None:
                     f"الحالة: {review_badge} | نصوص جديدة مُضمّنة: {after - before}"
                 )
                 if agent_input.category_check:
-                    if agent_input.category_check == "matches the ticket":
+                    if agent_input.category_check.startswith("matches the ticket"):
                         st.success(agent_input.category_check)
                     else:
                         st.warning(agent_input.category_check)

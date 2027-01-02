@@ -494,7 +494,7 @@ def test_needs_review_triggers(tmp_path: Path) -> None:
     agent_input = _make_agent_input(
         "LOAN_INSTALLMENT",
         _loan_turns(),
-        category_source="guessed",
+        category_source="ticket_kb_key",
         needs_review=True,
         warnings=["ASR low confidence (needs_review)"],
         call_warnings=["multi-speaker segment detected"],
@@ -505,7 +505,6 @@ def test_needs_review_triggers(tmp_path: Path) -> None:
 
     assert res.eval_status == "needs_review"
     joined = " | ".join(res.review_reasons)
-    assert "guessed" in joined
     assert "agent_input.needs_review=True" in joined
     assert "ASR low confidence" in joined
     assert "multi-speaker segment detected" in joined

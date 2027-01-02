@@ -77,14 +77,14 @@ Diarized call parsing, role detection, category guessing, evidence/fact retrieva
 - `swap_call_roles(call) -> Call` and `evaluate_sample_calls(samples_dir, index, window=None, stride=None) -> dict`.
 
 ### `semantic_search/taxonomy.py`
-Ticket category/subcategory lookup backed by `ai/kb/seed_ticket_taxonomy.csv` (behind `TaxonomyStore` protocol for future DB swap). Note: the `subcategory_id` order in `seed_ticket_taxonomy.csv` was inferred from sample tickets and must be confirmed by the DB owner.
+Ticket category/subcategory lookup backed by `ai/kb/seed_ticket_taxonomy.csv` (behind `TaxonomyStore` protocol for future DB swap). **Warning:** `seed_ticket_taxonomy.csv` `subcategory_id` values must equal the DB `ticket_subcategories` IDs; if `ticket_subcategories` has a `kb_key` column, prefer reading the mapping from the DB through `TaxonomyStore`.
 - `resolve_subcategory(id_or_name, taxonomy=None) -> str | None`
 - `kb_keys_for_category(category_name, taxonomy=None) -> list[str]`
 - `category_of(kb_key, taxonomy=None) -> str | None`
 
 ### `semantic_search/pipeline.py`
 - `AgentInput(BaseModel)`: exact payload passed to Agent 1.
-- `prepare_agent_input(call_json, kb_key=None, *, call_obj=None, index=None, config=None) -> AgentInput`: loads index/call, resolves category, builds checklist + prompt text, and runs `match_evidence` + `match_facts` (network calls only for uncached texts).
+- `prepare_agent_input(call_json, *, category=None, subcategory=None, subcategory_id=None, kb_key=None, call_obj=None, index=None, config=None, taxonomy=None) -> AgentInput`: requires ticket `category` + one of `kb_key`/`subcategory_id`/`subcategory` (from args or `.ticket.json`), raises `ValueError` if missing/invalid/mismatched, builds checklist + prompt text, and runs `match_evidence` + `match_facts`.
 
 ### `semantic_search/eval/*` & `semantic_search/examples/*`
 - `eval/check_leakage.py`: `find_leakages()` checks 4-gram word overlap between `queries_ar.jsonl` and `raqeeb_kb.yaml` (no network).

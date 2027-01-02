@@ -3,6 +3,30 @@
     "Call": {
       "description": "Loaded and validated diarized call.",
       "properties": {
+        "call_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Call Id"
+        },
+        "employee_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Employee Id"
+        },
         "audio_path": {
           "anyOf": [
             {
@@ -50,6 +74,16 @@
           ],
           "title": "Role Source",
           "type": "string"
+        },
+        "asr_needs_review": {
+          "default": false,
+          "title": "Asr Needs Review",
+          "type": "boolean"
+        },
+        "unknown_speaker_ratio": {
+          "default": 0.0,
+          "title": "Unknown Speaker Ratio",
+          "type": "number"
         },
         "provided_kb_key": {
           "anyOf": [
@@ -141,7 +175,8 @@
         "role": {
           "enum": [
             "employee",
-            "customer"
+            "customer",
+            "unknown"
           ],
           "title": "Role",
           "type": "string"
@@ -661,9 +696,7 @@
     "category_source": {
       "enum": [
         "ticket_kb_key",
-        "ticket_subcategory",
-        "guessed_within_category",
-        "guessed"
+        "ticket_subcategory"
       ],
       "title": "Category Source",
       "type": "string"

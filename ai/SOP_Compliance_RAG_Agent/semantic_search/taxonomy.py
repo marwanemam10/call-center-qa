@@ -27,7 +27,14 @@ class TaxonomyEntry(BaseModel):
 
 
 class TaxonomyStore(Protocol):
-    """Interface so CSVTaxonomy can later be replaced by a DB-backed store."""
+    """Interface so CSVTaxonomy can later be replaced by a DB-backed store.
+
+    IMPORTANT: ``seed_ticket_taxonomy.csv`` ``subcategory_id`` values must equal
+    the DB ``ticket_subcategories`` IDs.
+    TODO(db-taxonomy): When DB access is available from this package, implement a
+    DB-backed ``TaxonomyStore`` that reads ``ticket_subcategories`` (preferring
+    its ``kb_key`` column if present) instead of ``seed_ticket_taxonomy.csv``.
+    """
 
     def entries(self) -> list[TaxonomyEntry]:
         """Return all taxonomy entries."""

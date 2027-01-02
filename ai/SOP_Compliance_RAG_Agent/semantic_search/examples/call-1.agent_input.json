@@ -5,6 +5,8 @@
   "window_size": 12,
   "window_stride": 6,
   "call": {
+    "call_id": null,
+    "employee_id": null,
     "audio_path": "audio_testing\\audio\\call-1.wav",
     "duration": 108.032,
     "turns": [
@@ -172,16 +174,18 @@
     "employee_speaker": "speaker_0",
     "role_rule": "تم تحديد الموظف (speaker_0) لذكر اسم البنك «بنك رقيب» في أول 3 أدوار",
     "role_source": "bank_name_rule",
+    "asr_needs_review": false,
+    "unknown_speaker_ratio": 0.0,
     "provided_kb_key": null,
-    "provided_category": null,
-    "provided_subcategory": null,
+    "provided_category": "Loans",
+    "provided_subcategory": "Loan Installment",
     "provided_subcategory_id": null,
     "category_source": "guessed",
     "warnings": []
   },
   "kb_key": "LOAN_INSTALLMENT",
-  "category_source": "guessed",
-  "needs_review": true,
+  "category_source": "ticket_subcategory",
+  "needs_review": false,
   "warnings": [],
   "category_guesses": {
     "first_two_turns": [
@@ -225,7 +229,7 @@
       }
     ]
   },
-  "category_check": null,
+  "category_check": "matches the ticket (top-1)",
   "checklist": [
     {
       "item_id": "G-GREET",

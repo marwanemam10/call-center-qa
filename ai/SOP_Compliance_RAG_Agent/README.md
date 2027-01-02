@@ -161,9 +161,13 @@ $env:PYTHONIOENCODING = "utf-8"
 ```python
 from ai.SOP_Compliance_RAG_Agent.semantic_search.pipeline import prepare_agent_input
 
-agent_input = prepare_agent_input("ai/SOP_Compliance_RAG_Agent/demo/samples/call-1.json")
-# Or with an explicit ticket category:
-# agent_input = prepare_agent_input(call_dict, kb_key="LOAN_INSTALLMENT")
+agent_input = prepare_agent_input(
+    "ai/SOP_Compliance_RAG_Agent/demo/samples/call-1.json",
+    category="Loans",
+    subcategory="Loan Installment",
+)
+# Or with an explicit kb_key:
+# agent_input = prepare_agent_input(call_dict, category="Loans", kb_key="LOAN_INSTALLMENT")
 
 print(agent_input.kb_key, agent_input.category_source)
 print(agent_input.checklist_prompt_text)
@@ -180,8 +184,8 @@ print(agent_input.checklist_prompt_text)
 | `window_stride` | `int` | Word window stride | `6` |
 | `call` | `Call` | Normalized turns (`role`, `start`, `end`, `text`), `employee_speaker`, `role_source`, `warnings` | `Call(...)` |
 | `kb_key` | `str` | Active category key | `"LOAN_INSTALLMENT"` |
-| `category_source` | `"ticket_kb_key" \| "ticket_subcategory" \| "guessed_within_category" \| "guessed"` | How `kb_key` was resolved | `"guessed"` |
-| `needs_review` | `bool` | Whether human review is flagged (guessed category, mismatch, or call `needs_review`) | `true` |
+| `category_source` | `"ticket_kb_key" \| "ticket_subcategory"` | How `kb_key` was resolved | `"ticket_subcategory"` |
+| `needs_review` | `bool` | Whether human review is flagged (ASR `needs_review`, unknown speaker > 20%, or ticket conflict outside top-k) | `false` |
 | `warnings` | `list[str]` | Pipeline + call validation warnings | `[]` |
 | `category_guesses` | `CategoryGuessResult` | Top-3 guessed categories (`first_two_turns` and `all_turns`) | `CategoryGuessResult(...)` |
 | `category_check` | `str \| None` | `"matches the ticket"` / `"differs from the ticket (...)"` when ticket key exists | `None` |
@@ -206,7 +210,7 @@ print(agent_input.checklist_prompt_text)
 7. Commit `raqeeb_kb.yaml`, `kb_chunks.jsonl`, and `kb_excluded.jsonl`.
 
 - **`status` values:** Only `status: verified` items are indexed and included in `SOPBundle`/`ChecklistItem`. `general` (e.g. `DN-F04`) and `assumed` items are written to `kb_excluded.jsonl`.
-- **Adding a category:** `category_id` must be `UPPER_SNAKE_CASE` and match the ticket DB's `kb_key` in `seed_ticket_taxonomy.csv`. *(Note: the `subcategory_id` order in `seed_ticket_taxonomy.csv` was inferred from sample tickets and must be confirmed by the DB owner.)*
+- **Adding a category:** `category_id` must be `UPPER_SNAKE_CASE` and match the ticket DB's `kb_key` in `seed_ticket_taxonomy.csv`. *(Warning: `seed_ticket_taxonomy.csv` `subcategory_id` values must equal the DB `ticket_subcategories` IDs; if `ticket_subcategories` has a `kb_key` column, prefer reading the mapping from the DB through `TaxonomyStore`.)*
 
 ---
 
@@ -230,6 +234,7 @@ print(agent_input.checklist_prompt_text)
 | `window_stride` | `RAQEEB_WINDOW_STRIDE` | `6` | Controls overlap between word windows |
 | `evidence_top_n` | `RAQEEB_EVIDENCE_TOP_N` | `2` | Number of candidate turns per step |
 | `facts_top_n` | `RAQEEB_FACTS_TOP_N` | `5` | Number of facts returned per employee turn |
+| `conflict_top_k` | `RAQEEB_CONFLICT_TOP_K` | `3` | Ticket conflict check: flag `needs_review` if ticket `kb_key` is outside top-k customer-turn categories |
 | `target_r3` / `target_route1` | — | `0.90` / `0.80` | Eval target thresholds |
 | `timestamp_tolerance_s` | — | `0.05` | Tolerance when matching expected turn start times |
 

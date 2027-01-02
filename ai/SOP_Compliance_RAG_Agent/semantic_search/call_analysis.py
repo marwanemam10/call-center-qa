@@ -24,6 +24,7 @@ _TRAILING_PUNCT = "؟،.!?,:؛"
 
 _EMPLOYEE_LABELS = {"agent", "employee", "staff", "rep", "csr", "موظف"}
 _CUSTOMER_LABELS = {"customer", "client", "caller", "user", "عميل"}
+_UNKNOWN_LABELS = {"unknown", "غير معروف"}
 
 
 class CallTurn(BaseModel):
@@ -31,7 +32,7 @@ class CallTurn(BaseModel):
 
     turn_index: int
     speaker: str
-    role: Literal["employee", "customer"]
+    role: Literal["employee", "customer", "unknown"]
     start: float
     end: float
     text: str
@@ -40,12 +41,16 @@ class CallTurn(BaseModel):
 class Call(BaseModel):
     """Loaded and validated diarized call."""
 
+    call_id: str | None = None
+    employee_id: str | None = None
     audio_path: str | None = None
     duration: float | None = None
     turns: list[CallTurn]
     employee_speaker: str
     role_rule: str
     role_source: Literal["from_diarization", "bank_name_rule"] = "bank_name_rule"
+    asr_needs_review: bool = False
+    unknown_speaker_ratio: float = 0.0
     provided_kb_key: str | None = None
     provided_category: str | None = None
     provided_subcategory: str | None = None
@@ -255,8 +260,12 @@ def _detect_roles(
     speakers = {str(t["speaker"]) for t in raw_turns}
     explicit_emp = [s for s in speakers if s.strip().lower() in _EMPLOYEE_LABELS]
     explicit_cust = [s for s in speakers if s.strip().lower() in _CUSTOMER_LABELS]
-    if explicit_emp and (explicit_cust or len(speakers) == 1):
+    explicit_unk = [s for s in speakers if s.strip().lower() in _UNKNOWN_LABELS]
+    if explicit_emp and (explicit_cust or explicit_unk or len(speakers) == 1):
         emp = explicit_emp[0]
+        return emp, f"أدوار المتحدثين محددة مباشرة من التسميات ({emp})", "from_diarization"
+    if explicit_unk and (explicit_emp or explicit_cust):
+        emp = explicit_emp[0] if explicit_emp else "agent"
         return emp, f"أدوار المتحدثين محددة مباشرة من التسميات ({emp})", "from_diarization"
 
     norm_bank = normalize_arabic(bank_ar)
@@ -322,33 +331,56 @@ def load_call(
     resolved_bank = bank_ar if bank_ar is not None else get_bank_name_ar(kb_path)
     warnings: list[str] = []
 
-    if data.get("needs_review"):
+    asr_needs_review = bool(data.get("needs_review"))
+    if asr_needs_review:
         reasons = ", ".join(str(r) for r in data.get("review_reasons", []))
         suffix = f" ({reasons})" if reasons else ""
         warnings.append(f"المكالمة تحتاج مراجعة بشرية (needs_review=true){suffix}.")
 
     words = data.get("words") or []
     diarized = data.get("diarized_segments")
-    if diarized:
+    segments = data.get("segments")
+    if diarized is not None:
         raw_turns = [dict(seg) for seg in diarized]
-        warnings.extend(_check_mixed_speakers(raw_turns, words))
+        if words:
+            warnings.extend(_check_mixed_speakers(raw_turns, words))
+        else:
+            warnings.append("تم تخطي فحص تداخل المتحدثين لعدم وجود قائمة الكلمات (words).")
+    elif segments is not None:
+        raw_turns = [dict(seg) for seg in segments]
+        if words:
+            warnings.extend(_check_mixed_speakers(raw_turns, words))
+        else:
+            warnings.append("تم تخطي فحص تداخل المتحدثين لعدم وجود قائمة الكلمات (words).")
     else:
         raw_turns = _turns_from_words(words)
         warnings.append("تمت إعادة بناء الأدوار من قائمة الكلمات لعدم وجود diarized_segments.")
 
+    is_judged_format = diarized is None and segments is not None
     corrections = data.get("corrections") or []
-    for seg in raw_turns:
-        seg["text"] = _apply_corrections(str(seg.get("text", "")), corrections)
+    if not (is_judged_format and data.get("judge_applied", False)):
+        for seg in raw_turns:
+            seg["text"] = _apply_corrections(str(seg.get("text", "")), corrections)
 
     employee_speaker, role_rule, role_source = _detect_roles(raw_turns, resolved_bank)
     ticket_fields = _extract_ticket_fields(data, call_path)
     provided_kb_key = ticket_fields["kb_key"]
 
+    def _map_role(spk: str) -> Literal["employee", "customer", "unknown"]:
+        norm_spk = spk.strip().lower()
+        if role_source == "from_diarization":
+            if norm_spk in _UNKNOWN_LABELS:
+                return "unknown"
+            if norm_spk in _EMPLOYEE_LABELS:
+                return "employee"
+            return "customer"
+        return "employee" if spk == employee_speaker else "customer"
+
     turns = [
         CallTurn(
             turn_index=idx,
             speaker=str(seg["speaker"]),
-            role="employee" if str(seg["speaker"]) == employee_speaker else "customer",
+            role=_map_role(str(seg["speaker"])),
             start=float(seg["start"]),
             end=float(seg["end"]),
             text=str(seg["text"]),
@@ -356,13 +388,32 @@ def load_call(
         for idx, seg in enumerate(raw_turns)
     ]
 
+    unknown_turns = [t for t in turns if t.role == "unknown"]
+    unknown_ratio = 0.0
+    if unknown_turns:
+        unknown_dur = sum(max(0.0, t.end - t.start) for t in unknown_turns)
+        total_dur = float(data["duration"]) if data.get("duration") else sum(
+            max(0.0, t.end - t.start) for t in turns
+        )
+        if total_dur > 0:
+            unknown_ratio = unknown_dur / total_dur
+        warnings.append(
+            f"يوجد {len(unknown_turns)} مقاطع لمتحدث غير معروف (unknown) بنسبة {unknown_ratio:.0%} من مدة المكالمة؛ تم استبعادها من الأدلة ومطابقة الحقائق."
+        )
+
+    raw_audio_id = data.get("audio_id")
+    raw_agent_id = data.get("agent_id")
     return Call(
+        call_id=str(raw_audio_id) if raw_audio_id is not None else None,
+        employee_id=str(raw_agent_id) if raw_agent_id is not None else None,
         audio_path=data.get("audio_path"),
         duration=data.get("duration"),
         turns=turns,
         employee_speaker=employee_speaker,
         role_rule=role_rule,
         role_source=role_source,
+        asr_needs_review=asr_needs_review,
+        unknown_speaker_ratio=unknown_ratio,
         provided_kb_key=provided_kb_key,
         provided_category=ticket_fields["category"],
         provided_subcategory=ticket_fields["subcategory"],
