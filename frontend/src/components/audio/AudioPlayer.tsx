@@ -93,7 +93,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ url, levels, durationS
           })}
         </svg>
         <span
-          className="pointer-events-none absolute inset-y-0 w-0.5 bg-[#f2f2f2]"
+          className="pointer-events-none absolute inset-y-0 w-0.5 bg-[#5ce1e6]"
           style={{ left: `${progressPercent}%` }}
         />
         <input
@@ -115,7 +115,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ url, levels, durationS
           <button
             type="button"
             onClick={togglePlay}
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f2f2f2] text-[#340a0e] transition-colors hover:bg-white"
+            className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#070b1a] transition-colors hover:bg-[#e3e7f5]"
             aria-label={isPlaying ? 'Pause call recording' : 'Play call recording'}
           >
             {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
@@ -150,7 +150,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ url, levels, durationS
                 setVolume(Number(e.target.value));
               }}
               aria-label="Volume"
-              className="h-1.5 w-20 cursor-pointer appearance-none rounded-lg bg-[#f2f2f2]/30 accent-[#f2f2f2]"
+              className="h-1.5 w-20 cursor-pointer appearance-none rounded-lg bg-white/25 accent-[#8b7cff]"
             />
           </div>
         </div>
@@ -164,7 +164,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({ url, levels, durationS
               onClick={() => setPlaybackRate(speed)}
               className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${
                 playbackRate === speed
-                  ? 'bg-[#f2f2f2] text-[#340a0e]'
+                  ? 'bg-white text-[#070b1a]'
                   : 'text-[var(--room-muted)] hover:text-white'
               }`}
             >

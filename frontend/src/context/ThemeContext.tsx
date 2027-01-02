@@ -9,14 +9,14 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-// v3: the audit-sheet redesign made light the default, so earlier saved
-// choices are not carried over; everyone starts light once and can switch.
-const THEME_STORAGE_KEY = 'raqeeb_theme_v3';
+// v4: the night-blue redesign made dark the default, so earlier saved
+// choices are not carried over; everyone starts dark once and can switch.
+const THEME_STORAGE_KEY = 'raqeeb_theme_v4';
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    return saved === 'dark' ? 'dark' : 'light';
+    return saved === 'light' ? 'light' : 'dark';
   });
 
   useEffect(() => {

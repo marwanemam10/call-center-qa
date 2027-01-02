@@ -34,6 +34,32 @@ export const copy = {
     lineBody: (low: number, total: number) =>
       `Each mark is one scored call from the sample data. ${low} of ${total} fall below the line and go to a reviewer.`,
     lineLabel: 'Review line',
+    heroPhotoAlt: 'A call centre agent with a headset at her desk, colleagues working beside her',
+    floorTitle: 'A day on the floor',
+    floorIntro: 'RAQEEB sits behind work that already happens: people answering phones, writing tickets and reviewing each other.',
+    floor: {
+      team: {
+        title: 'The calls come in',
+        body: 'Agents answer as they always have. There is nothing new to open or learn at their desk.',
+        alt: 'Three colleagues working side by side at their computers',
+      },
+      desk: {
+        title: 'The ticket gets written',
+        body: 'What the agent logs is later compared with what was said on the phone.',
+        alt: 'Hands typing at a desk next to an office telephone',
+      },
+      review: {
+        title: 'A supervisor takes the low ones',
+        body: 'They listen to the recording, read the ticket, then talk it through with the agent.',
+        alt: 'Two colleagues going over a document together at a desk',
+      },
+    },
+    productTitle: 'What the supervisor opens in the morning',
+    productIntro: 'These are screens from RAQEEB itself, filled with sample data.',
+    product: {
+      overview: { caption: 'The last 30 days: how many calls were reviewed, and how they scored.', alt: 'RAQEEB dashboard overview with call counts and score distribution' },
+      report: { caption: 'The monthly report, ready to export as PDF.', alt: 'RAQEEB monthly report with totals, score distribution and weekly trend' },
+    },
     checksTitle: 'What we check, and what you get back',
     checks: [
       { title: 'Did the agent follow the procedure?', body: 'Each call is compared with the SOP for its own category, step by step.' },
@@ -90,6 +116,32 @@ export const copy = {
     lineBody: (low: number, total: number) =>
       `كل علامة هي مكالمة مُقيَّمة من البيانات التجريبية. عدد المكالمات تحت الخط ${low} من ${total}، وكلها تُحال إلى مراجع.`,
     lineLabel: 'خط المراجعة',
+    heroPhotoAlt: 'موظفة مركز اتصال تضع سماعة على مكتبها وبجوارها زملاؤها',
+    floorTitle: 'يوم داخل مركز الاتصال',
+    floorIntro: 'يعمل رقيب خلف ما يحدث كل يوم بالفعل: موظفون يردون على الهاتف، ويكتبون التذاكر، ويراجع بعضهم عمل بعض.',
+    floor: {
+      team: {
+        title: 'تصل المكالمات',
+        body: 'يرد الموظفون كعادتهم، ولا يوجد على مكاتبهم برنامج جديد يتعلمونه.',
+        alt: 'ثلاثة زملاء يعملون جنبًا إلى جنب أمام حواسيبهم',
+      },
+      desk: {
+        title: 'تُكتب التذكرة',
+        body: 'يُقارن ما سجّله الموظف لاحقًا بما قيل فعلًا على الهاتف.',
+        alt: 'يدان تكتبان على لوحة مفاتيح بجوار هاتف مكتبي',
+      },
+      review: {
+        title: 'يتولى المشرف الدرجات المنخفضة',
+        body: 'يستمع إلى التسجيل ويقرأ التذكرة، ثم يناقشها مع الموظف.',
+        alt: 'زميلان يراجعان مستندًا معًا على المكتب',
+      },
+    },
+    productTitle: 'ما يفتحه المشرف كل صباح',
+    productIntro: 'هذه شاشات من رقيب نفسه، ببيانات تجريبية.',
+    product: {
+      overview: { caption: 'آخر 30 يومًا: كم مكالمة رُوجعت، وكيف كانت درجاتها.', alt: 'لوحة رقيب الرئيسية وبها أعداد المكالمات وتوزيع الدرجات' },
+      report: { caption: 'التقرير الشهري، جاهز للتصدير بصيغة PDF.', alt: 'تقرير رقيب الشهري وبه الإجماليات وتوزيع الدرجات والاتجاه الأسبوعي' },
+    },
     checksTitle: 'ماذا نراجع، وما الذي يصلك',
     checks: [
       { title: 'هل التزم الموظف بالإجراءات؟', body: 'تُقارن كل مكالمة بإجراءات فئتها خطوة بخطوة.' },

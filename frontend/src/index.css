@@ -239,14 +239,14 @@ html {
     transform 120ms ease-out,
     box-shadow 300ms ease-out;
   box-shadow:
-    0 30px 60px -15px rgba(52, 10, 14, 0.35),
-    0 12px 24px -12px rgba(52, 10, 14, 0.25);
+    0 30px 60px -15px rgba(7, 11, 26, 0.35),
+    0 12px 24px -12px rgba(7, 11, 26, 0.25);
 }
 
 [data-theme='dark'] .tilt.is-tilting {
   box-shadow:
     0 30px 60px -15px rgba(0, 0, 0, 0.75),
-    0 0 0 1px rgba(224, 160, 167, 0.45);
+    0 0 0 1px rgba(139, 124, 255, 0.45);
 }
 
 .tilt-glare {
@@ -257,7 +257,7 @@ html {
   pointer-events: none;
   opacity: 0;
   transition: opacity 300ms ease-out;
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(129, 129, 93, 0.16), transparent 60%);
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(139, 124, 255, 0.14), transparent 60%);
 }
 
 [data-theme='dark'] .tilt-glare {
@@ -388,13 +388,13 @@ button:not(:disabled):active {
     box-shadow 300ms ease-out;
   /* !important: the cards set their resting shadow inline */
   box-shadow:
-    0 24px 48px -14px rgba(52, 10, 14, 0.35),
-    0 10px 20px -10px rgba(52, 10, 14, 0.25) !important;
+    0 24px 48px -14px rgba(7, 11, 26, 0.35),
+    0 10px 20px -10px rgba(7, 11, 26, 0.25) !important;
 }
 [data-theme='dark'] [data-tilt].is-tilting {
   box-shadow:
     0 24px 48px -14px rgba(0, 0, 0, 0.75),
-    0 0 0 1px rgba(224, 160, 167, 0.45) !important;
+    0 0 0 1px rgba(139, 124, 255, 0.45) !important;
 }
 [data-tilt]::after {
   content: '';
@@ -405,7 +405,7 @@ button:not(:disabled):active {
   pointer-events: none;
   opacity: 0;
   transition: opacity 300ms ease-out;
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(129, 129, 93, 0.16), transparent 60%);
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(139, 124, 255, 0.14), transparent 60%);
 }
 [data-theme='dark'] [data-tilt]::after {
   background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.12), transparent 60%);
@@ -440,25 +440,28 @@ table {
   border-bottom: 1.5px solid var(--text-950);
 }
 
-/* Sidebar: solid brand burgundy in both themes, active page is a paper tab. */
+/* Sidebar: night blue in both themes, the active page is tinted violet. */
 .app-sidebar {
   position: relative;
-  --surface-chrome: #340a0e;
-  --surface-muted: #4a151b;
-  --surface-hover: #4a151b;
-  --border-subtle: #56222a;
-  --text-500: #cdb3b6;
-  --text-700: #eadcde;
+  --surface-chrome: #0a0f23;
+  --surface-muted: #1a2145;
+  --surface-hover: #151b3b;
+  --border-subtle: #242b4c;
+  --text-500: #9aa3bf;
+  --text-700: #c5cce0;
   --text-900: #ffffff;
   --text-950: #ffffff;
-  --primary-600: #ffffff;
-  --danger-bg: #f2f2f2;
-  --danger-fg: #340a0e;
+  --primary-600: #a89cff;
+  --danger-bg: #331a35;
+  --danger-fg: #ff9dad;
+  --nav-active-bg: #23235a;
+  --nav-active-fg: #ffffff;
+  --nav-active-icon: #a89cff;
 }
-.on-burgundy :focus-visible,
+.on-night :focus-visible,
 .app-sidebar :focus-visible,
 .listening-room :focus-visible {
-  outline-color: #f2f2f2;
+  outline-color: #a89cff;
 }
 
 /* Cards: border responds on hover. */
@@ -469,16 +472,16 @@ main .rounded-2xl.border {
   border-color: var(--border-default);
 }
 
-/* Listening room: call detail. Always dark burgundy, whatever the theme. */
+/* Listening room: call detail. Always night blue, whatever the theme. */
 .listening-room {
-  --room-line: #56222a;
-  --room-muted: #cdb3b6;
-  --lane-agent: #f2f2f2;
-  background: #340a0e;
-  color: #f2f2f2;
+  --room-line: #2c345a;
+  --room-muted: #9aa3bf;
+  --lane-agent: #8b7cff;
+  background: #0e1430;
+  color: #eef1fa;
 }
 .wave-seek:focus-within {
-  outline: 2px solid #f2f2f2;
+  outline: 2px solid #a89cff;
   outline-offset: 4px;
 }
 
@@ -502,4 +505,28 @@ main .rounded-2xl.border {
   button:not(:disabled):active {
     scale: none;
   }
+}
+
+/* Landing: headings in the reading typeface, so the page feels written, not generated. */
+.landing :is(h1, h2, h3),
+.landing :is(h1, h2).font-bold {
+  font-family: var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.landing[dir='rtl'] :is(h1, h2, h3),
+.landing[dir='rtl'] :is(h1, h2).font-bold {
+  font-family: 'IBM Plex Sans Arabic', var(--font-sans);
+  letter-spacing: 0;
+}
+
+/* Hero photo: darker on the text side and at the bottom, where the review sheet sits. */
+.hero-shade {
+  background:
+    linear-gradient(to top, #070b1a 4%, rgba(7, 11, 26, 0.55) 38%, rgba(7, 11, 26, 0.35) 75%, rgba(7, 11, 26, 0.75)),
+    linear-gradient(to right, rgba(7, 11, 26, 0.9), rgba(7, 11, 26, 0.55) 45%, rgba(7, 11, 26, 0) 80%);
+}
+[dir='rtl'] .hero-shade {
+  background:
+    linear-gradient(to top, #070b1a 4%, rgba(7, 11, 26, 0.55) 38%, rgba(7, 11, 26, 0.35) 75%, rgba(7, 11, 26, 0.75)),
+    linear-gradient(to left, rgba(7, 11, 26, 0.9), rgba(7, 11, 26, 0.55) 45%, rgba(7, 11, 26, 0) 80%);
 }

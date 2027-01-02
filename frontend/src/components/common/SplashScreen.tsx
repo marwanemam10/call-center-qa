@@ -65,7 +65,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
       className={`fixed inset-0 z-[100] flex h-screen w-screen items-center justify-center overflow-hidden transition-opacity duration-500 ease-out ${
         isFadingOut ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
-      style={{ background: '#340A0E', '--splash-fill': `${ANIMATION_MS - REVEAL_MS}ms` } as React.CSSProperties}
+      style={{ background: '#070B1A', '--splash-fill': `${ANIMATION_MS - REVEAL_MS}ms` } as React.CSSProperties}
     >
       {/* Same coordinates as raqeeb-logo-light.svg, so the headset lines up with it. */}
       <svg
@@ -91,7 +91,7 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({ onComplete }) => {
             <Headset color="#fff" />
           </g>
           <g mask="url(#splash-wave-back)">
-            <Headset color="#81815d" />
+            <Headset color="#8b7cff" />
           </g>
           <g mask="url(#splash-wave)">
             <Headset color="#fff" />

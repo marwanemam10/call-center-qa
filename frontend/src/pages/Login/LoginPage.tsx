@@ -188,7 +188,7 @@ export const LoginPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--primary-500)] py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--primary-hover)] disabled:opacity-60"
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--cta-bg)] py-2.5 text-sm font-semibold text-[var(--cta-fg)] shadow-sm transition-colors hover:bg-[var(--cta-hover)] disabled:opacity-60"
               >
                 {isSubmitting ? 'Signing in...' : 'Sign In'}
               </button>

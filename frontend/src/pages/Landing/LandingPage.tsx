@@ -134,6 +134,51 @@ const ScoreRule: React.FC<{ label: string; description: string }> = ({ label, de
   </div>
 );
 
+/** A photo with its caption underneath. */
+const Photo: React.FC<{
+  file: string;
+  size: [number, number];
+  text: { title: string; body: string; alt: string };
+  frame: string;
+  className?: string;
+}> = ({ file, size, text, frame, className = '' }) => (
+  <figure data-reveal className={className}>
+    <img
+      src={`/landing/${file}`}
+      alt={text.alt}
+      width={size[0]}
+      height={size[1]}
+      loading="lazy"
+      className={`w-full rounded-2xl object-cover ${frame}`}
+    />
+    <figcaption className="mt-4">
+      <h3 className="text-lg font-semibold text-[var(--text-950)]">{text.title}</h3>
+      <p className="mt-1.5 max-w-md text-base leading-relaxed text-[var(--text-600)]">{text.body}</p>
+    </figcaption>
+  </figure>
+);
+
+/** A real screen of the app, in the theme the visitor is using. */
+const Screen: React.FC<{
+  name: 'overview' | 'report';
+  size: [number, number];
+  theme: string;
+  text: { caption: string; alt: string };
+  className?: string;
+}> = ({ name, size, theme, text, className = '' }) => (
+  <figure data-reveal className={className}>
+    <img
+      src={`/landing/${name}-${theme}.webp`}
+      alt={text.alt}
+      width={size[0]}
+      height={size[1]}
+      loading="lazy"
+      className="h-auto w-full rounded-xl border border-[var(--border-default)]"
+    />
+    <figcaption className="mt-3 text-sm text-[var(--text-600)]">{text.caption}</figcaption>
+  </figure>
+);
+
 export const LandingPage: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
   const { isAuthenticated } = useAuth();
@@ -183,11 +228,11 @@ export const LandingPage: React.FC = () => {
   const primaryLabel = isAuthenticated ? t.ctaDashboard : t.ctaSignIn;
   const press =
     'transition duration-200 ease-out hover:scale-105 hover:shadow-xl active:scale-95 motion-reduce:hover:scale-100';
-  const navControl = `inline-flex h-11 items-center justify-center rounded-xl border border-[#f2f2f2]/30 text-sm font-semibold hover:bg-[#f2f2f2]/10 ${press}`;
+  const navControl = `inline-flex h-11 items-center justify-center rounded-xl border border-[#eef1fa]/30 text-sm font-semibold hover:bg-[#eef1fa]/10 ${press}`;
   const primaryCta = (
     <Link
       to={primaryHref}
-      className={`group inline-flex h-12 items-center gap-2 rounded-xl bg-[#f2f2f2] px-5 text-sm font-semibold text-[#340A0E] hover:bg-white ${press}`}
+      className={`group inline-flex h-12 items-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-[#070b1a] hover:bg-[#e3e7f5] ${press}`}
     >
       {primaryLabel}
       <ArrowRight
@@ -204,16 +249,26 @@ export const LandingPage: React.FC = () => {
       ref={rootRef}
       lang={lang}
       dir={isAr ? 'rtl' : 'ltr'}
-      className={`min-h-screen overflow-x-clip bg-[var(--surface-page)] text-[var(--text-900)] ${ready ? 'landing-ready' : ''}`}
+      className={`landing min-h-screen overflow-x-clip bg-[var(--surface-page)] text-[var(--text-900)] ${ready ? 'landing-ready' : ''}`}
     >
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#340A0E]"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-[#070b1a]"
       >
         {t.skip}
       </a>
 
-      <header className="on-burgundy bg-[#340A0E] pb-44 text-[#f2f2f2] md:pb-36">
+      <header className="on-night relative isolate bg-[#070b1a] pb-44 text-[#eef1fa] md:pb-40">
+        {/* The photo is mirrored in Arabic so the text always sits on its dark side. */}
+        <img
+          src="/landing/call-center.webp"
+          alt={t.heroPhotoAlt}
+          width={2000}
+          height={1334}
+          fetchPriority="high"
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-[72%_20%] sm:object-[70%_30%] rtl:-scale-x-100"
+        />
+        <div className="hero-shade absolute inset-0 -z-10" aria-hidden="true" />
         <nav
           className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-4 sm:px-8"
           aria-label="Primary"
@@ -249,17 +304,17 @@ export const LandingPage: React.FC = () => {
           </div>
         </nav>
 
-        <div className="mx-auto max-w-6xl px-5 pt-12 sm:px-8 lg:pt-16">
+        <div className="mx-auto max-w-6xl px-5 pt-56 sm:px-8 sm:pt-32 lg:pt-36">
           <h1
             style={delay(90)}
-            className={`landing-enter text-4xl font-bold sm:text-5xl lg:text-6xl ${isAr ? 'leading-snug' : 'leading-[1.1]'}`}
+            className={`landing-enter text-4xl font-bold sm:text-5xl ${isAr ? 'leading-snug' : 'leading-[1.1] lg:text-6xl'}`}
           >
             {t.titleA}
             <br />
-            <span className="text-[#b9b98f]">{t.titleB}</span>
+            <span className="text-[#b9c1dc]">{t.titleB}</span>
           </h1>
           <div className="mt-8 flex flex-col gap-7 md:flex-row md:items-end md:justify-between">
-            <p style={delay(180)} className="landing-enter max-w-xl text-lg leading-relaxed text-[#f2f2f2]/85">
+            <p style={delay(180)} className="landing-enter max-w-xl text-lg leading-relaxed text-[#eef1fa]/85">
               {t.subtitle}
             </p>
             <div style={delay(270)} className="landing-enter shrink-0">
@@ -287,6 +342,32 @@ export const LandingPage: React.FC = () => {
               {t.lineBody(lowCount, scoredCalls.length)}
             </p>
             <ScoreRule label={t.lineLabel} description={t.lineBody(lowCount, scoredCalls.length)} />
+          </div>
+        </section>
+
+        <section aria-labelledby="floor-title" className="mx-auto max-w-6xl px-5 pb-28 sm:px-8">
+          <div data-reveal className="max-w-2xl">
+            <h2 id="floor-title" className="text-3xl font-bold leading-tight text-[var(--text-950)]">
+              {t.floorTitle}
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-[var(--text-600)]">{t.floorIntro}</p>
+          </div>
+          <div className="mt-12 grid gap-x-8 gap-y-12 md:grid-cols-12">
+            <Photo file="team.webp" size={[1200, 801]} text={t.floor.team} frame="aspect-[3/2]" className="md:col-span-7" />
+            <Photo
+              file="desk.webp"
+              size={[1200, 675]}
+              text={t.floor.desk}
+              frame="aspect-[3/2] md:aspect-[3/4]"
+              className="md:col-span-5 md:row-span-2 md:mt-28"
+            />
+            <Photo
+              file="review.webp"
+              size={[1200, 675]}
+              text={t.floor.review}
+              frame="aspect-[3/2] md:aspect-[16/9]"
+              className="md:col-span-7"
+            />
           </div>
         </section>
 
@@ -337,15 +418,33 @@ export const LandingPage: React.FC = () => {
             </ol>
           </div>
         </section>
+
+        <section
+          aria-labelledby="product-title"
+          className="border-t border-[var(--border-subtle)] bg-[var(--surface-card)]"
+        >
+          <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+            <div data-reveal className="max-w-2xl">
+              <h2 id="product-title" className="text-3xl font-bold leading-tight text-[var(--text-950)]">
+                {t.productTitle}
+              </h2>
+              <p className="mt-4 text-base text-[var(--text-600)]">{t.productIntro}</p>
+            </div>
+            <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1.45fr_1fr]">
+              <Screen name="overview" size={[1600, 776]} theme={theme} text={t.product.overview} />
+              <Screen name="report" size={[1240, 708]} theme={theme} text={t.product.report} className="lg:mt-20" />
+            </div>
+          </div>
+        </section>
       </main>
 
-      <footer className="on-burgundy bg-[#340A0E] text-[#f2f2f2]">
+      <footer className="on-night bg-[#070b1a] text-[#eef1fa]">
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <div data-reveal className="flex flex-col gap-7 py-16 md:flex-row md:items-center md:justify-between">
             <h2 className="max-w-xl text-3xl font-bold leading-tight">{t.ctaTitle}</h2>
             <div className="shrink-0">{primaryCta}</div>
           </div>
-          <div className="flex flex-col items-start justify-between gap-4 border-t border-[#f2f2f2]/20 py-7 text-sm text-[#f2f2f2]/80 sm:flex-row sm:items-center">
+          <div className="flex flex-col items-start justify-between gap-4 border-t border-[#eef1fa]/20 py-7 text-sm text-[#eef1fa]/80 sm:flex-row sm:items-center">
             <Logo variant="light" className="h-10 w-auto" />
             <span>{t.footer}</span>
           </div>

@@ -228,7 +228,7 @@ export const OverviewPage: React.FC = () => {
         })}
         <button
           onClick={() => navigate('/low-score-calls')}
-          className="flex flex-col justify-start rounded-xl bg-[var(--primary-500)] p-4 text-left text-[#f2f2f2] max-lg:col-span-2"
+          className="flex flex-col justify-start rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-4 text-left text-[var(--danger-fg)] max-lg:col-span-2"
         >
           <span className="block text-sm">Below 50%</span>
           <span className="mt-2 block text-2xl font-bold">{kpis.lowScoreCount}</span>

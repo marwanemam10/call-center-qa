@@ -35,7 +35,6 @@ function getEmployeeAggregates() {
       return {
         employeeId: emp.id,
         employeeName: emp.name,
-        department: emp.department,
         evaluatedCalls: empCalls.length,
         averageScore: avg,
       };
@@ -110,7 +109,6 @@ export const mockMonthlyReports: MonthlyReport[] = [
     ],
     observations: [
       `Organization average quality score stands at ${overallAvg}% across ${completedCalls.length} evaluated calls, improving +${(overallAvg - 76.4).toFixed(1)} pts over the prior period.`,
-      'Fraud & Security and Retail Premier Desk teams consistently exceeded 90% SOP compliance.',
       `${completedCalls.filter((c) => (c.score ?? 0) < 50).length} calls scored strictly below 50% and were routed to the Low Score Quality Control queue.`,
       'Ticket Validation Agent flagged 7 calls where CRM resolution status was marked Resolved despite open follow-up actions.',
     ],
@@ -196,7 +194,6 @@ export const mockWeeklyEmployeeReports: WeeklyEmployeeReport[] = mockEmployees.f
       id: `WKR-${emp.id}-${week.key}`,
       employeeId: emp.id,
       employeeName: emp.name,
-      department: emp.department,
       weekLabel: week.label,
       weekStart: week.key,
       evaluatedCalls: Math.max(2, empCalls.length - wIdx),

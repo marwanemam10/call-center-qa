@@ -1,140 +1,137 @@
 /*
- * RAQEEB theme tokens.
+ * RAQEEB theme tokens: night blue with a light spectrum.
  *
- * Brand palette (the only hues used anywhere), in order of weight:
- *   Burgundy #340A0E (dominant) · Gray #f2f2f2 (paper) · Olive #81815D · Navy #020c45
+ * How the colors are spread, by area:
+ *   Night blue #070B1A (page) and #0E1430 (cards) cover almost everything.
+ *   Violet #8B7CFF marks what is active or selected, plus chart series.
+ *   Cyan #5CE1E6 means good, peach #FFB86B means attention.
+ *   Rose is for low scores and errors only.
+ *   The --cta-* pair (white on night) is kept for the one main action of a page.
  *
- * Light is the default: gray paper, white sheets, burgundy ink. Dark keeps the
- * same roles on burgundy-black. Tints of a brand hue are used only where the
- * original would fail WCAG AA against its background.
+ * Dark is the default. Light keeps the same roles on pale blue paper, with the
+ * accents deepened so text on them still meets WCAG AA.
  */
 
 :root[data-theme="light"] {
   color-scheme: light;
 
-  --text-50: #f8f7f7;
-  --text-100: #ebe7e7;
-  --text-200: #d8d1d2;
-  --text-300: #b9afb0;
-  --text-400: #736769;
-  --text-500: #675b5d;
-  --text-600: #54484a;
-  --text-700: #41363a;
-  --text-800: #2d2224;
-  --text-900: #1f1214;
-  --text-950: #1a0507;
+  --text-50: #f7f8fd;
+  --text-100: #e8ebf5;
+  --text-200: #d3d8e8;
+  --text-300: #aab2cb;
+  --text-400: #5f6886;
+  --text-500: #59627f;
+  --text-600: #49516d;
+  --text-700: #373f5b;
+  --text-800: #232a45;
+  --text-900: #10162f;
+  --text-950: #070b1a;
 
-  --primary-50: #f7f0f0;
-  --primary-100: #efe1e2;
-  --primary-200: #ddc0c3;
-  --primary-300: #b98a8f;
-  --primary-400: #7d3a42;
-  --primary-500: #340a0e;
-  --primary-600: #4d141a;
-  --primary-700: #340a0e;
-  --primary-800: #2a080b;
-  --primary-hover: #551920;
+  --primary-50: #f2f0ff;
+  --primary-100: #e5e1ff;
+  --primary-300: #a89cf5;
+  --primary-500: #5a48d6;
+  --primary-600: #4c3bc2;
+  --primary-700: #3f30a6;
+  --primary-800: #33278a;
+  --primary-hover: #4938c0;
 
-  --accent-300: #b2b293;
-  --accent-400: #999974;
-  --accent-500: #6b6b4c;
-  --accent-600: #5f5f43;
+  --accent-400: #3db4bd;
+  --accent-500: #0b7480;
+  --accent-600: #0a6570;
 
-  --surface-page: #f2f2f2;
+  --cta-bg: #070b1a;
+  --cta-fg: #ffffff;
+  --cta-hover: #1b2246;
+
+  --surface-page: #f3f5fb;
   --surface-chrome: #ffffff;
   --surface-card: #ffffff;
   --surface-elevated: #ffffff;
-  --surface-muted: #ebe9e9;
-  --surface-hover: #f7f0f0;
-  --border-subtle: #dfdada;
-  --border-default: #c6bdbe;
+  --surface-muted: #e9ecf6;
+  --surface-hover: #f2f0ff;
+  --border-subtle: #dde1ee;
+  --border-default: #bcc4da;
   --shadow-card: none;
-  --shadow-elevated: 0 18px 40px -16px rgba(52, 10, 14, 0.35);
-  --focus-ring: #020c45;
+  --focus-ring: #5a48d6;
+  --shadow-elevated: 0 18px 40px -16px rgba(7, 11, 26, 0.3);
 
-  --nav-active-bg: #f2f2f2;
-  --nav-active-fg: #340a0e;
-  --nav-active-icon: #340a0e;
-
-  --success-fg: #4f4f37;
-  --success-bg: #efefe6;
-  --success-border: #c3c3aa;
-  --success-solid: #81815d;
-  --warning-fg: #7d3a42;
-  --warning-bg: #ffffff;
-  --warning-border: #b98a8f;
-  --warning-solid: #b06a71;
-  --danger-fg: #340a0e;
-  --danger-bg: #ecd9db;
-  --danger-border: #7d3a42;
-  --danger-solid: #340a0e;
-  --info-fg: #020c45;
-  --info-bg: #e9ebf3;
-  --info-border: #aab0cc;
-  --info-solid: #020c45;
+  --success-fg: #0a6570;
+  --success-bg: #e0f6f7;
+  --success-border: #8fd0d5;
+  --success-solid: #0e8a96;
+  --warning-fg: #8a4b08;
+  --warning-bg: #fff3e3;
+  --warning-border: #e5b67d;
+  --warning-solid: #d07a1f;
+  --danger-fg: #a81f3d;
+  --danger-bg: #fde8ec;
+  --danger-border: #e59aa9;
+  --danger-solid: #cf3553;
+  --info-fg: #4c3bc2;
+  --info-bg: #eeebff;
+  --info-border: #b9aff5;
+  --info-solid: #5a48d6;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --text-50: #1d0e10;
-  --text-100: #2e1a1d;
-  --text-200: #4a3236;
-  --text-300: #6e5559;
-  --text-400: #a8979a;
-  --text-500: #b3a3a5;
-  --text-600: #c2b4b6;
-  --text-700: #d4c9ca;
-  --text-800: #e3dbdc;
-  --text-900: #ededed;
-  --text-950: #f2f2f2;
+  --text-50: #0e1430;
+  --text-100: #1b2246;
+  --text-200: #323a60;
+  --text-300: #5f6886;
+  --text-400: #8d97b5;
+  --text-500: #9aa3bf;
+  --text-600: #aeb6cf;
+  --text-700: #c5cce0;
+  --text-800: #d9deee;
+  --text-900: #eef1fa;
+  --text-950: #ffffff;
 
-  --primary-50: #2e1417;
-  --primary-100: #431a1f;
-  --primary-200: #5a232a;
-  --primary-300: #7d3a42;
-  --primary-400: #94505a;
-  --primary-500: #7a2832;
-  --primary-600: #e0a0a7;
-  --primary-700: #e8b7bc;
-  --primary-800: #f0d0d3;
-  --primary-hover: #91343f;
+  --primary-50: #171a42;
+  --primary-100: #23235a;
+  --primary-300: #4f46a6;
+  --primary-500: #6a58e6;
+  --primary-600: #a89cff;
+  --primary-700: #c0b7ff;
+  --primary-800: #d8d2ff;
+  --primary-hover: #7362ea;
 
-  --accent-300: #525239;
-  --accent-400: #81815d;
-  --accent-500: #6b6b4c;
-  --accent-600: #c4c497;
+  --accent-400: #3aa9b3;
+  --accent-500: #0e7c88;
+  --accent-600: #5ce1e6;
 
-  --surface-page: #140809;
-  --surface-chrome: #1b0c0e;
-  --surface-card: #1f0f11;
-  --surface-elevated: #291518;
-  --surface-muted: #2e1a1d;
-  --surface-hover: #2e1a1d;
-  --border-subtle: #3a2327;
-  --border-default: #59393e;
+  --cta-bg: #ffffff;
+  --cta-fg: #070b1a;
+  --cta-hover: #e3e7f5;
+
+  --surface-page: #070b1a;
+  --surface-chrome: #0a0f23;
+  --surface-card: #0e1430;
+  --surface-elevated: #161d40;
+  --surface-muted: #1a2145;
+  --surface-hover: #1a2145;
+  --border-subtle: #242b4c;
+  --border-default: #3a4268;
   --shadow-card: none;
+  --focus-ring: #8b7cff;
   --shadow-elevated: 0 22px 48px -16px rgba(0, 0, 0, 0.8);
-  --focus-ring: #e0a0a7;
 
-  --nav-active-bg: #f2f2f2;
-  --nav-active-fg: #340a0e;
-  --nav-active-icon: #340a0e;
-
-  --success-fg: #c4c497;
-  --success-bg: #26261c;
-  --success-border: #6b6b4c;
-  --success-solid: #a5a57c;
-  --warning-fg: #e8b7bc;
-  --warning-bg: transparent;
-  --warning-border: #7d3a42;
-  --warning-solid: #c4808a;
-  --danger-fg: #f8dde1;
-  --danger-bg: #5a1a22;
-  --danger-border: #a8525d;
-  --danger-solid: #b8505c;
-  --info-fg: #b9c0ea;
-  --info-bg: #0a1450;
-  --info-border: #3a4887;
-  --info-solid: #8792d0;
+  --success-fg: #5ce1e6;
+  --success-bg: #0e2a40;
+  --success-border: #256373;
+  --success-solid: #5ce1e6;
+  --warning-fg: #ffb86b;
+  --warning-bg: #2a2231;
+  --warning-border: #765a45;
+  --warning-solid: #ffb86b;
+  --danger-fg: #ff9dad;
+  --danger-bg: #331a35;
+  --danger-border: #84405a;
+  --danger-solid: #ff7088;
+  --info-fg: #b3a8ff;
+  --info-bg: #1c1d4b;
+  --info-border: #4a439c;
+  --info-solid: #8b7cff;
 }
