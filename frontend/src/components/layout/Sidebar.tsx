@@ -138,7 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         <span
                           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                             isActive
-                              ? 'bg-[#340A0E] text-[#f2f2f2]'
+                              ? 'bg-[var(--danger-fg)] text-[#070b1a]'
                               : 'bg-[var(--danger-bg)] text-[var(--danger-fg)]'
                           }`}
                         >
