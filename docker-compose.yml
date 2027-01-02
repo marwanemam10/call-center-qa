@@ -1,0 +1,81 @@
+# Server setup: Caddy (HTTPS) -> API, plus Redis and the background worker.
+# The database and the audio files stay outside (see DATABASE_URL and SUPABASE_* in backend/.env).
+# How to run it: deploy/README.md
+
+x-app: &app
+  image: raqeeb-backend
+  build: .
+  env_file: ${ENV_FILE:-backend/.env}
+  environment: &app-env
+    ENVIRONMENT: ${ENVIRONMENT:-production}
+    APP_ENV: ${ENVIRONMENT:-production}
+    DEBUG: "false"
+    REDIS_URL: redis://redis:6379/0
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  api:
+    <<: *app
+    depends_on:
+      redis: { condition: service_healthy }
+
+  # Off by default: backend/app/langgraph/redis_worker.py is still empty.
+  # Once it is written, start it with: docker compose --profile worker up -d
+  worker:
+    <<: *app
+    profiles: [worker]
+    command: ["python", "-m", "app.langgraph.redis_worker"]
+    healthcheck: { disable: true }
+    volumes:
+      - agent-logs:/data/agent1-logs
+      - kb-index:/app/ai/SOP_Compliance_RAG_Agent/semantic_search/data/index
+    depends_on:
+      redis: { condition: service_healthy }
+
+  # Runs only when asked: docker compose run --rm migrate
+  migrate:
+    <<: *app
+    profiles: [tools]
+    command: ["alembic", "upgrade", "head"]
+    healthcheck: { disable: true }
+    restart: "no"
+
+  # No published port: only the other containers can reach it.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      # A real domain gets HTTPS automatically; ":80" serves plain HTTP for local tests.
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  redis-data:
+  caddy-data:
+  caddy-config:
+  agent-logs:
+  kb-index:

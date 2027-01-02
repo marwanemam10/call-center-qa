@@ -1,0 +1,16 @@
+# Allow-list: nothing enters the image unless it is named here.
+*
+!requirements.txt
+!ai
+!backend
+
+**/.env
+**/.env.*
+**/__pycache__
+**/.pytest_cache
+**/*.pyc
+**/logs
+backend/docs
+ai/SOP_Compliance_RAG_Agent/demo
+ai/SOP_Compliance_RAG_Agent/semantic_search/eval
+ai/SOP_Compliance_RAG_Agent/semantic_search/data/index
