@@ -24,7 +24,7 @@ class Fake:
     def __init__(self, *answers):
         self.answers, self.sent = list(answers), []
 
-    def generate(self, system, user):
+    def generate(self, system, user, schema):
         self.sent.append(user)
         return json.dumps(self.answers.pop(0))
 

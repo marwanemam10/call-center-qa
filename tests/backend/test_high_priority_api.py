@@ -360,14 +360,26 @@ def test_reference_schemas_include_kpi_fields_and_subcategory_is_active(env):
     headers = _auth_headers(client)
     kpis = client.get("/api/v1/kpis", headers=headers)
     assert kpis.status_code == 200
-    assert len(kpis.json()) == 2
-    for item in kpis.json():
+    kpi_data = kpis.json()
+
+    assert kpi_data["total"] == 2
+    assert len(kpi_data["items"]) == 2
+    assert kpi_data["page"] == 1
+    assert kpi_data["page_size"] == 20
+    for item in kpi_data["items"]:
         assert set(item) == {"id", "name", "weight", "is_active"}
         assert isinstance(item["is_active"], bool)
         assert isinstance(item["weight"], (int, float))
 
     only_active = client.get("/api/v1/kpis?is_active=true", headers=headers)
-    assert [k["id"] for k in only_active.json()] == [1]
+
+    assert only_active.status_code == 200
+
+    active_data = only_active.json()
+
+    assert active_data["total"] == 1
+    assert len(active_data["items"]) == 1
+    assert [k["id"] for k in active_data["items"]] == [1]
 
     categories = client.get("/api/v1/ticket-categories", headers=headers)
     assert categories.status_code == 200

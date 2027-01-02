@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import TYPE_CHECKING
+from sqlalchemy.dialects.postgresql import JSONB
 
 from sqlalchemy import (
     BigInteger,
@@ -50,8 +51,15 @@ class ComplianceResult(Base):
     analysis_run: Mapped["AnalysisRun"] = relationship(back_populates="compliance_result")
 
 
+
 class TicketValidationResult(Base):
     __tablename__ = "ticket_validation_results"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('consistent', 'inconsistent', 'needs_review')",
+            name="ticket_validation_status_allowed",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(
         BigInteger,
@@ -64,7 +72,8 @@ class TicketValidationResult(Base):
         unique=True,
         nullable=False,
     )
-    is_ticket_consistent: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    details: Mapped[dict] = mapped_column(JSONB, nullable=False)
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
