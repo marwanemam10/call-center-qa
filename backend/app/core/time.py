@@ -30,6 +30,20 @@ def get_business_date(dt: datetime, tz_name: str | None = None) -> date:
     return to_business_tz(dt, tz_name).date()
 
 
+def get_shift_business_date(
+    started_at: datetime, start_at: time, end_at: time, tz_name: str | None = None
+) -> date:
+    """Business date of a call: the local date on which its shift instance started.
+
+    For an overnight shift (start_at > end_at, e.g. 22:00 -> 06:00), a call made
+    after midnight belongs to the previous day.
+    """
+    local = to_business_tz(started_at, tz_name)
+    if start_at > end_at and local.time() < end_at:
+        return local.date() - timedelta(days=1)
+    return local.date()
+
+
 def local_time_of(dt: datetime, tz_name: str | None = None) -> time:
     """Return the wall-clock time of `dt` in the effective business timezone."""
     return to_business_tz(dt, tz_name).time()

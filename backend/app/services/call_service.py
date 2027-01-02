@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import Pagination
 from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError, ValidationError
-from app.core.time import get_business_date, utc_now
+from app.core.time import get_shift_business_date, utc_now
 from app.integrations.storage.base import AudioStorage
 from app.models.call import Call
 from app.repositories.call_repository import CallRepository
@@ -247,7 +247,9 @@ class CallService:
             audio_format=payload.audio_format,
             duration_seconds=payload.duration_seconds,
             started_at=payload.started_at,
-            business_date=get_business_date(payload.started_at, tz_name),
+            business_date=get_shift_business_date(
+                payload.started_at, shift.start_at, shift.end_at, tz_name
+            ),
         )
         self.calls.add(call)
         self.db.commit()
